@@ -14,7 +14,8 @@ function method(name) {
 function setup() {
   const ref = value => ({ value });
   const s = {
-    window: {}, ref, authTransitionVersion: 0, AbortController, setTimeout, clearTimeout,
+    window: {}, ref, knownQuestionIds: new Set(require("../scripts/generate-valid-question-sql.js").loadQuestionIds(".")),
+    authTransitionVersion: 0, AbortController, setTimeout, clearTimeout,
     QuestionTags: require("../src/question-tags.js"), Set,
     mergeProgressToQuestions() {}, loadQuestionState() {}, scrollQuizPageToTop() {}, pushQuizHistory() {},
     messages: [], showToast: message => s.messages.push(message), supabaseClient: null,
@@ -101,4 +102,31 @@ test("obsolete global responses cannot enter a quiz or cancel a newer request", 
   assert.equal(s.loading.value, false);
   assert.equal(s.isMemorizeMode.value, true);
   assert.equal(s.queue.value.length, 1);
+});
+
+test("ranking limit applies after filtering out the other subject", async () => {
+  const s = setup();
+  const outside = Array.from({ length: 50 }, (_, i) => ({ question_id: "other" + i }));
+  const inside = s.allQuestions.value.map(q => ({ question_id: q.id }));
+  s.supabaseClient = { rpc: (_, args) => ({
+    abortSignal: async () => ({ data: outside.concat(inside).slice(0, args.p_limit) }),
+  }) };
+  s.selectedQuestionTags.value = ["global_mistake"];
+  await s.start();
+  assert.equal(s.queue.value.length, 50);
+  assert.equal(s.queue.value[0].id, inside[0].question_id);
+});
+
+test("successful reports persist their local receipt", async () => {
+  const calls = [];
+  const s = {
+    userProgress: { value: { reported_questions: {} } }, currentUser: { value: { id: "a" } },
+    isAuthTransitioning: { value: false }, authTransitionVersion: 1,
+    supabaseClient: { rpc: async () => ({ error: null }) },
+    saveProgress: (...args) => calls.push(args),
+  };
+  const report = vm.runInNewContext(method("reportToGlobalStats") + "\nreportToGlobalStats", s);
+  await report("q", true);
+  await report("q", false);
+  assert.deepEqual(calls, [["reported_questions", "q"]]);
 });

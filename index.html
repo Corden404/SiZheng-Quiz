@@ -3105,11 +3105,13 @@
                 if (!supabaseClient) throw new Error("Offline");
                 const { data, error } = await progressRequest(signal =>
                   supabaseClient.rpc("get_high_error_questions", {
-                    p_min_attempts: 10, p_limit: 50, p_min_error_rate: rate,
+                    p_min_attempts: 10, p_limit: knownQuestionIds.size, p_min_error_rate: rate,
                   }).abortSignal(signal));
                 if (stale()) return;
                 if (error || !Array.isArray(data)) throw error || new Error("Invalid response");
-                globalMistakeIds = new Set(data.map(item => item.question_id));
+                // Apply the top-50 limit inside the selected subject, chapters and types.
+                const eligible = new Set(filtered.map(q => q.id));
+                globalMistakeIds = new Set(data.map(item => item.question_id).filter(id => eligible.has(id)).slice(0, 50));
                 if (!globalMistakeIds.size && selectedQuestionTags.value.length === 1) {
                   showToast("暂无符合条件的全网易错题，请调整筛选条件或稍后再试。", "warning");
                   return;
@@ -4012,8 +4014,6 @@
               return;
             }
 
-            console.log(`[全网易错] 正在为用户 ${currentUser.value.email} 上报题目 ${questionId}, 结果: ${isCorrect ? '正确' : '错误'}`);
-
             try {
               // 2. 调用我们在 Supabase 中写好的安全 RPC
               const { error } = await supabaseClient.rpc('report_question_attempt', {
@@ -4029,6 +4029,7 @@
 
               // 3. 上报成功后，在小本本里打个勾
               userProgress.value.reported_questions[questionId] = true;
+              saveProgress("reported_questions", questionId);
               console.log(`[全网易错] 上报成功！已记录到本地防刷本。`);
 
             } catch (err) {
