@@ -62,3 +62,43 @@ test("random selection rejects invalid counts and caps valid counts to the eligi
   assert.equal(s.queue.value.length, s.allQuestions.value.length);
   assert.match(s.messages.at(-1), /全部抽取/);
 });
+
+test("a failed or offline global lookup still allows local OR matches, never unfiltered questions", async () => {
+  for (const client of [null, { rpc: () => ({ abortSignal: async () => ({ error: Error("offline") }) }) }]) {
+    const s = setup();
+    s.supabaseClient = client;
+    s.selectedQuestionTags.value = ["global_mistake"];
+    await s.start();
+    assert.equal(s.status.value, "setup");
+    assert.equal(s.loading.value, false);
+    s.selectedQuestionTags.value.push("star");
+    const question = s.allQuestions.value[5];
+    question.tag_star = true;
+    await s.start();
+    assert.equal(s.queue.value.length, 1);
+    assert.equal(s.queue.value[0].id, question.id);
+    assert.match(s.messages.at(-1), /仅使用其他/);
+  }
+});
+
+test("obsolete global responses cannot enter a quiz or cancel a newer request", async () => {
+  const s = setup();
+  const pending = [];
+  s.supabaseClient = { rpc: () => ({ abortSignal: () => new Promise(done => pending.push(done)) }) };
+  s.selectedQuestionTags.value = ["global_mistake"];
+  const first = s.start();
+  assert.equal(s.loading.value, true);
+  s.invalidate();
+  assert.equal(s.loading.value, false);
+  const second = s.start(true);
+  const data = [{ question_id: s.allQuestions.value[0].id }];
+  pending[0]({ data });
+  await first;
+  assert.equal(s.loading.value, true);
+  assert.equal(s.status.value, "setup");
+  pending[1]({ data });
+  await second;
+  assert.equal(s.loading.value, false);
+  assert.equal(s.isMemorizeMode.value, true);
+  assert.equal(s.queue.value.length, 1);
+});

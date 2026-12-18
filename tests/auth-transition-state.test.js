@@ -26,7 +26,7 @@ function app() {
     nextTick: fn => fn(), showToast() {}, console: { log() {}, error() {} },
     window: { clearTimeout: () => { state.timerCleared = true; } },
     supabaseClient: { auth: { signOut: async () => {} } },
-    QuestionTags: require("../src/question-tags.js"),
+    quizRequest: 0, QuestionTags: require("../src/question-tags.js"),
     scrollQuizPageToTop() {}, pushQuizHistory() {},
   };
   const initial = {
@@ -77,7 +77,7 @@ test("logout clears the whole quiz session before another identity can use it", 
 test("a pending global-mistake lookup cannot restart the previous user's quiz", async () => {
   const s = app();
   let resolve;
-  s.supabaseClient.rpc = () => new Promise(done => { resolve = done; });
+  s.supabaseClient.rpc = () => ({ abortSignal: () => new Promise(done => { resolve = done; }) });
   const start = s.api.startQuiz();
   await s.api.logout();
   resolve({ data: [{ question_id: "q1", error_rate: 1 }], error: null });

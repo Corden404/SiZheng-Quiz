@@ -3048,10 +3048,18 @@
           };
 
           const isStartingQuiz = ref(false);
+          let quizRequest = 0;
+          watch([currentSubject, selectedChapters, selectedTypes, mode, randomCount,
+            selectedQuestionTags, mistakeMinCount, globalMistakeMinRate, status], () => {
+            quizRequest++;
+            isStartingQuiz.value = false;
+          }, { deep: true, flush: "sync" });
 
           const startQuiz = async (memorize = false) => {
-            if (isAuthTransitioning.value) return;
+            if (isAuthTransitioning.value || isStartingQuiz.value) return;
+            const request = ++quizRequest;
             const requestVersion = authTransitionVersion;
+            const stale = () => request !== quizRequest || requestVersion !== authTransitionVersion || isAuthTransitioning.value;
             const count = randomCount.value;
             if (mode.value === "random" && (!Number.isSafeInteger(count) || count < 1)) {
               showToast("抽取数量请填写正整数", "warning");
@@ -3062,45 +3070,32 @@
 
             let filtered = allQuestions.value.filter((q) => selectedChapters.value.includes(q.chapter) && selectedTypes.value.includes(q.type));
 
+            let globalUnavailable = false;
             if (selectedQuestionTags.value.includes("global_mistake")) {
-              if (!supabaseClient) {
-                showToast("未连接到云端，无法获取全网易错题。", "error");
-                return;
-              }
               isStartingQuiz.value = true;
               try {
-                const safeGlobalMinRate = Math.max(0, Math.min(100, Number(globalMistakeMinRate.value || 0))) / 100;
-
-                // 调用 RPC 获取易错榜单 (设置 p_min_attempts: 10 确保样本量)
-                const { data, error } = await supabaseClient.rpc('get_high_error_questions', {
-                  p_min_attempts: 10,
-                  p_limit: 50,
-                  p_min_error_rate: safeGlobalMinRate
-                });
-                if (requestVersion !== authTransitionVersion || isAuthTransitioning.value) return;
-
-                if (error) throw error;
-                if (!data || data.length === 0) {
-                  if (selectedQuestionTags.value.length === 1) {
-                    showToast("由于项目处于早期阶段，目前使用人数不多，暂时无法收集到足够多的有效易错题数据，或没有符合条件的题目。", "warning");
-                    isStartingQuiz.value = false;
-                    return;
-                  }
-                } else {
-                  globalMistakeIds = new Set(data.map((item) => item.question_id));
-
-                  filtered.forEach((q) => {
-                    const stats = data.find((item) => item.question_id === q.id);
-                    if (stats) q.global_error_rate = stats.error_rate;
-                  });
+                const rate = Math.max(0, Math.min(100, Number(globalMistakeMinRate.value || 0))) / 100;
+                if (!supabaseClient) throw new Error("Offline");
+                const { data, error } = await progressRequest(signal =>
+                  supabaseClient.rpc("get_high_error_questions", {
+                    p_min_attempts: 10, p_limit: 50, p_min_error_rate: rate,
+                  }).abortSignal(signal));
+                if (stale()) return;
+                if (error || !Array.isArray(data)) throw error || new Error("Invalid response");
+                globalMistakeIds = new Set(data.map(item => item.question_id));
+                if (!globalMistakeIds.size && selectedQuestionTags.value.length === 1) {
+                  showToast("暂无符合条件的全网易错题，请调整筛选条件或稍后再试。", "warning");
+                  return;
                 }
-
-              } catch (err) {
-                if (requestVersion !== authTransitionVersion) return;
-                console.error("获取全网易错题失败:", err);
-                showToast("获取全网易错题失败，请检查网络或配置。", "error");
-                isStartingQuiz.value = false;
-                return;
+              } catch {
+                if (stale()) return;
+                if (selectedQuestionTags.value.length === 1) {
+                  showToast("获取全网易错题失败，请检查网络或配置。", "error");
+                  return;
+                }
+                globalUnavailable = true;
+              } finally {
+                if (!stale()) isStartingQuiz.value = false;
               }
             }
 
@@ -3123,6 +3118,13 @@
               }
             }
 
+            if (globalUnavailable) {
+              if (!filtered.length) {
+                showToast("全网易错暂不可用，其他标签也没有匹配的题目", "warning");
+                return;
+              }
+              showToast("全网易错暂不可用，本次仅使用其他所选标签", "warning");
+            }
             if (filtered.length === 0) {
               isStartingQuiz.value = false;
               showToast("没有找到符合条件的题目", "info");
