@@ -2,6 +2,7 @@
 const fs = require("node:fs");
 const { createHash } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
+const { loadQuestionIds } = require("./generate-valid-question-sql.js");
 const { devDependencies } = require("../package.json");
 
 const read = path => fs.readFileSync(path, "utf8").replace(/\r\n/g, "\n");
@@ -52,7 +53,9 @@ for (const [key, pkg, file] of [
 }
 write("vendor/LICENSES.txt", notices.join("\n\n"));
 fs.copyFileSync("node_modules/html2pdf.js/dist/html2pdf.bundle.min.js.LICENSE.txt", "dist/vendor/html2pdf.bundle.min.js.LICENSE.txt");
-write("manifest.js", "window.quizAssets = " + JSON.stringify(assets) + ";");
+// Progress normalization needs both ID sets even if only one bank has loaded.
+write("manifest.js", "window.quizQuestionIds = " + JSON.stringify(loadQuestionIds(".")) +
+  ";\nwindow.quizAssets = " + JSON.stringify(assets) + ";");
 
 // No external stylesheet, config or helper can block rendering the loading and retry UI.
 const html = read("index.html")

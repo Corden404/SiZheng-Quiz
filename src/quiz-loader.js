@@ -209,7 +209,12 @@
     }
   }
 
+  function canStart(missing) {
+    return !missing.has("vue") && (!missing.has("maogai") || !missing.has("mayuan"));
+  }
+
   function retryMissing(missing, mount) {
+    let stopped = false;
     // One shared deadline starting when the failure screen becomes visible.
     const until = Date.now() + RETRY_WINDOW;
     const interval = setInterval(retry, RETRY_INTERVAL);
@@ -217,6 +222,7 @@
     window.addEventListener("online", retry);
 
     function stop() {
+      stopped = true;
       clearInterval(interval);
       clearTimeout(deadline);
       window.removeEventListener("online", retry);
@@ -227,11 +233,13 @@
       for (const key of missing) {
         // A slow download keeps its place. Other resources can retry independently.
         if (loaded.has(key)) continue;
-        load(key, until).then(ok => {
-          if (!ok || Date.now() >= until) return;
+        const request = load(key, until);
+        if (key !== "vue") banks[key] = request;
+        request.then(ok => {
+          if (stopped || !ok || Date.now() >= until) return;
           missing.delete(key);
           renderMissing(missing);
-          if (missing.size) return;
+          if (!canStart(missing)) return;
           stop();
           mountQuiz(mount);
         });
@@ -239,15 +247,21 @@
     }
   }
 
-  const core = ["vue", "maogai", "mayuan"];
-  const ready = Promise.all(core.map(key => load(key)));
+  const vue = load("vue");
+  const banks = { maogai: load("maogai"), mayuan: load("mayuan") };
   const account = load("account");
   window.QuizBoot = {
-    load, account, storage,
+    load, account, storage, banks,
     async start(mount) {
-      const results = await ready;
-      const missing = new Set(core.filter((_, i) => !results[i]));
-      if (!missing.size) return mountQuiz(mount);
+      const missing = new Set(["vue", ...Object.keys(banks)]);
+      const available = (key, ok) => { if (ok) missing.delete(key); };
+      const firstBank = Promise.any(Object.entries(banks).map(async ([key, request]) => {
+        const ok = await request;
+        available(key, ok);
+        if (!ok) throw new Error(key);
+      })).catch(() => {});
+      await Promise.all([vue.then(ok => available("vue", ok)), firstBank]);
+      if (canStart(missing)) return mountQuiz(mount);
       showFailure(missing);
       retryMissing(missing, mount);
     },

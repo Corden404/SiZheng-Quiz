@@ -5,7 +5,14 @@ const vm = require("node:vm");
 const test = require("node:test");
 
 const source = readFileSync("src/quiz-loader.js", "utf8");
-const assets = JSON.parse(readFileSync("dist/manifest.js", "utf8").split(" = ")[1].slice(0, -1));
+const manifest = {};
+vm.runInNewContext(readFileSync("dist/manifest.js", "utf8"), { window: manifest });
+const assets = manifest.quizAssets;
+
+test("the manifest covers both banks before either file executes", () => {
+  const { loadQuestionIds } = require("../scripts/generate-valid-question-sql.js");
+  assert.deepEqual([...manifest.quizQuestionIds], loadQuestionIds("."));
+});
 
 test("the production page has no external blocking dependencies and pins every route", () => {
   const html = readFileSync("dist/index.html", "utf8");
@@ -88,6 +95,21 @@ test("a stalled account library does not gate either question bank or initiate e
   assert.deepEqual(s.executed.sort(), ["maogai", "mayuan", "vue"]);
 });
 
+test("a stalled bank cannot delay the other subject and a failed bank can retry in place", async () => {
+  for (const subject of ["maogai", "mayuan"]) {
+    let stalledBank = true;
+    const s = fixture(key => key === subject && stalledBank ? stalled : undefined);
+    await settle();
+    assert.equal(s.mounts, 1);
+    await s.tick(180_000);
+    assert.equal(await s.window.QuizBoot.banks[subject], false);
+    stalledBank = false;
+    assert.equal(await s.window.QuizBoot.load(subject), true);
+    assert.equal(s.mounts, 1);
+    assert.equal(s.executed.filter(key => key === subject).length, 1);
+  }
+});
+
 test("a slow primary loses to a mirror and must not execute a second time", async () => {
   let release;
   const primary = new Promise(resolve => { release = resolve; });
@@ -127,7 +149,7 @@ test("timeout shows and copies only failed resource names without any runtime de
 });
 
 test("retry downloads only missing files, updates diagnostics and mounts once on reconnect", async () => {
-  const failed = new Set(["vue", "mayuan"]);
+  const failed = new Set(["vue", "maogai", "mayuan"]);
   const s = fixture(key => {
     if (failed.has(key)) throw Error("offline");
   });
@@ -137,10 +159,10 @@ test("retry downloads only missing files, updates diagnostics and mounts once on
   await s.tick(4999);
   assert.equal(s.calls.length, beforeRetry);
   await s.tick(1);
-  assert.deepEqual(s.elements["missing-resources"].children.map(i => i.textContent), ["马原题库"]);
+  assert.deepEqual(s.elements["missing-resources"].children.map(i => i.textContent), ["毛概题库", "马原题库"]);
   await s.elements["copy-resources"].onclick();
-  assert.equal(s.clipboard, "马原题库");
-  assert.equal(s.calls.filter(c => c.key === "maogai").length, 1);
+  assert.equal(s.clipboard, "毛概题库\n马原题库");
+  assert.equal(s.calls.filter(c => c.key === "maogai").length, 4);
   assert.equal(s.mounts, 0);
   failed.clear();
   s.window.dispatchEvent(new Event("online"));
@@ -183,7 +205,7 @@ test("a three minute timeout starts a separate five minute retry window with a h
 });
 
 test("early errors start the five minutes immediately and cannot extend the deadline", async () => {
-  const s = fixture(key => { if (key === "mayuan") throw Error("offline"); });
+  const s = fixture(key => { if (key === "mayuan" || key === "maogai") throw Error("offline"); });
   await s.ready;
   await s.tick(300_000);
   const count = s.calls.length;

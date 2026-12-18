@@ -1171,15 +1171,15 @@
       <!-- 科目切换 Tab -->
       <div class="flex justify-center mb-6">
         <div class="bg-slate-200/50 dark:bg-surface-800 p-1 rounded-2xl flex shadow-inner overflow-x-auto w-full sm:w-auto custom-scrollbar">
-          <button @click="loadSubjectData('maogai')"
+          <button @click="chooseSubject('maogai')" :disabled="bankState.maogai === 'loading'"
             :class="currentSubject === 'maogai' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
             class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
-            毛概
+            毛概{{ bankState.maogai === 'failed' ? ' · 重试' : bankState.maogai === 'loading' ? ' · 加载中' : '' }}
           </button>
-          <button @click="loadSubjectData('mayuan')"
+          <button @click="chooseSubject('mayuan')" :disabled="bankState.mayuan === 'loading'"
             :class="currentSubject === 'mayuan' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
             class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
-            马原
+            马原{{ bankState.mayuan === 'failed' ? ' · 重试' : bankState.mayuan === 'loading' ? ' · 加载中' : '' }}
           </button>
         </div>
       </div>
@@ -1889,7 +1889,7 @@
 
       createApp({
         setup() {
-          const knownQuestionIds = new Set([
+          const knownQuestionIds = new Set(window.quizQuestionIds || [
             ...(window.QUESTIONS_DATA || []),
             ...(window.MAYUAN_QUESTIONS_DATA || []),
           ].map((question) => question.id));
@@ -2167,6 +2167,24 @@
           onUnmounted(() => clearInterval(recoveryTimer));
 
           const currentSubject = ref("maogai");
+          const bankState = ref({ maogai: "loading", mayuan: "loading" });
+          for (const [subject, request] of Object.entries(QuizBoot.banks)) {
+            request.then(ok => { bankState.value[subject] = ok ? "ready" : "failed"; });
+          }
+
+          const chooseSubject = async subject => {
+            if (bankState.value[subject] === "loading") return;
+            if (bankState.value[subject] === "failed") {
+              const request = ++quizRequest;
+              isStartingQuiz.value = false;
+              bankState.value[subject] = "loading";
+              const ok = await QuizBoot.load(subject);
+              bankState.value[subject] = ok ? "ready" : "failed";
+              if (request !== quizRequest || status.value !== "setup") return;
+              if (!ok) return showToast("该题库仍不可用，请稍后重试", "warning");
+            }
+            loadSubjectData(subject);
+          };
 
           const loadSubjectData = (subjectId) => {
             currentSubject.value = subjectId;
@@ -2363,7 +2381,7 @@
             migrateLegacyProgress(localStorage);
             userProgress.value = readProgress(localStorage, null);
 
-            loadSubjectData("maogai");
+            loadSubjectData(window.QUESTIONS_DATA?.length ? "maogai" : "mayuan");
 
             // 初步渲染已经可以解除全局等待，提升体验感受
             isGlobalLoading.value = false;
@@ -4244,7 +4262,8 @@
             modeLabels,
             getTypeIcon,
             currentSubject,
-            loadSubjectData,
+            chooseSubject,
+            bankState,
             exportMistakes,
             handleExportFormat,
 
