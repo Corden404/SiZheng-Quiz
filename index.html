@@ -653,22 +653,121 @@
     .dark .driver-popover-arrow-side-bottom {
       border-bottom-color: #1e2836 !important;
     }
+
+    /* The startup screen also works before Vue mounts. */
+    #startup-failure {
+      background-image: radial-gradient(ellipse at 50% 30%, rgba(58, 207, 153, .14), transparent 65%);
+    }
+
+    .failure-card {
+      background-image: radial-gradient(ellipse 80% 60% at 50% 0, rgba(58, 207, 153, .1), transparent);
+      box-shadow: 0 24px 64px -20px rgba(16, 71, 58, .18), 0 4px 14px rgba(16, 71, 58, .04);
+    }
+
+    .dark .failure-card {
+      box-shadow: 0 24px 64px -14px rgba(0, 0, 0, .45);
+    }
+
+    #missing-resources li {
+      display: inline-flex;
+      align-items: center;
+      gap: .45rem;
+      padding: .35rem .75rem;
+      border-radius: .65rem;
+      background-color: rgba(148, 163, 184, .12);
+    }
+
+    #missing-resources li::before {
+      content: "";
+      width: .4rem;
+      height: .4rem;
+      border-radius: 50%;
+      background-color: #f59e42;
+    }
+
+    #retry-startup {
+      background: linear-gradient(110deg, #0b805e, #0c8966);
+      box-shadow: 0 6px 16px -6px rgba(14, 146, 104, .55);
+    }
+
+    #retry-startup:hover { filter: brightness(1.08); }
+    #copy-resources[hidden], #copy-resources .copy-done, #copy-resources.copied .copy-icon { display: none; }
+    #copy-resources.copied { color: #0e9268; }
+    .dark #copy-resources.copied { color: #73e2b7; }
+    #copy-resources.copied .copy-done { display: block; }
+
+    #startup-failure button:focus-visible {
+      outline: 3px solid #3acf99;
+      outline-offset: 3px;
+    }
+
+    @media (max-width: 360px) {
+      #missing-resources li {
+        gap: .3rem;
+        padding-inline: .4rem;
+        font-size: .8125rem;
+      }
+    }
+
+    @media (max-height: 480px) {
+      .failure-card { padding-block: 1rem; }
+      .failure-card > svg { width: 9rem; }
+      #retry-startup { margin-top: 1rem; }
+    }
   </style>
 </head>
 
 <body
   class="bg-surface-50 dark:bg-surface-950 text-slate-800 dark:text-slate-100 min-h-screen font-sans transition-colors duration-300">
-  <div id="startup-failure" role="alert" hidden
-    class="fixed inset-0 z-[300] bg-surface-50 dark:bg-surface-950">
-    <div class="min-h-screen flex items-center justify-center p-5">
-      <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-surface-800 shadow-xl p-7">
-        <h1 class="text-lg font-bold">加载失败</h1>
-        <div id="missing-resources" class="whitespace-pre-line my-4 text-sm leading-7 select-text"></div>
-        <div class="flex gap-3">
-          <button id="retry-startup" type="button" class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 py-3 text-sm font-bold text-white">重新加载</button>
-          <button id="copy-resources" type="button" class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-700 py-3 text-sm font-bold">复制诊断信息</button>
+  <div id="startup-failure" hidden class="fixed inset-0 z-[300] overflow-y-auto bg-surface-50 dark:bg-surface-950">
+    <div class="flex min-h-full items-center justify-center p-4">
+      <main class="failure-card w-full max-w-[26rem] rounded-[28px] border border-white bg-white px-6 pt-7 pb-5 text-center dark:border-slate-700/60 dark:bg-surface-800 sm:px-10 sm:pt-9 sm:pb-7">
+        <svg aria-hidden="true" viewBox="0 0 240 144" fill="none" class="mx-auto w-52 max-w-full">
+          <defs>
+            <linearGradient id="book-cover" x2="0" y2="1">
+              <stop stop-color="#28c995"/><stop offset="1" stop-color="#0b926b"/>
+            </linearGradient>
+            <linearGradient id="book-leaf">
+              <stop stop-color="#fff"/><stop offset=".83" stop-color="#f5fffa"/><stop offset="1" stop-color="#bce9da"/>
+            </linearGradient>
+            <path id="book-page" d="M120 97Q94 80 60 86L49 117Q87 110 120 127Z" fill="url(#book-leaf)" stroke="#72c9b0" stroke-width="1.5"/>
+          </defs>
+          <ellipse cx="120" cy="133" rx="82" ry="5" fill="#0e9268" opacity=".14"/>
+          <path d="M43 103C9 65 99 29 163 44S218 108 181 98" stroke="#57bd9c" stroke-width="1.6" stroke-dasharray="4 6" stroke-linecap="round" opacity=".7"/>
+          <path d="M58 40q0 8 8 8-8 0-8 8 0-8-8-8 8 0 8-8m121 21q0 6 6 6-6 0-6 6 0-6-6-6 6 0 6-6" fill="#32bf90"/>
+          <circle cx="185" cy="33" r="3" fill="#ffc067"/>
+          <circle cx="69" cy="69" r="2.5" fill="#72d6b6"/>
+          <path d="M98 73a17 17 0 0 1-2-34 25 25 0 0 1 48-3 19 19 0 0 1-1 37Z" fill="#f9fffc" stroke="#5ac4a2" stroke-width="2.8"/>
+          <g stroke="#176c5a" stroke-width="3" stroke-linecap="round">
+            <path d="M109 47v4m21-4v4m-16 10q5-6 11 0"/>
+          </g>
+          <path d="M101 55h5m27 0h5" stroke="#ffbd99" stroke-width="3.5" stroke-linecap="round"/>
+          <circle cx="155" cy="34" r="13" fill="#ffad46" stroke="#fff4df" stroke-width="2"/>
+          <path d="M155 28v6m0 5v.1" stroke="white" stroke-width="3" stroke-linecap="round"/>
+          <path d="M52 91q34-8 68 9 34-17 68-9l13 30q2 7-6 6-39-5-66 5h-18q-27-10-66-5-8 1-6-6Z" fill="url(#book-cover)"/>
+          <path d="M54 91q37-6 66 11 29-17 66-11l9 30q-37-5-75 8-38-13-75-8Z" fill="#c2eddf"/>
+          <use href="#book-page"/><use href="#book-page" transform="translate(240 0) scale(-1 1)"/>
+          <path d="M69 95q21-1 39 7m-42 1q22-2 42 7m24-8q18-8 39-7m-39 15q20-9 42-7" stroke="#9edac9" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M157 111l5 19 5-6 8 3-6-18Z" fill="#ffb44f"/>
+        </svg>
+        <div role="alert">
+          <h1 class="mt-4 text-2xl font-extrabold text-slate-800 dark:text-slate-50">加载失败</h1>
+          <ul id="missing-resources" class="mt-4 flex flex-wrap justify-center gap-2 text-sm font-medium text-slate-600 dark:text-slate-200 select-text empty:hidden"></ul>
         </div>
-      </div>
+        <button id="retry-startup" type="button" class="mt-7 flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl font-bold text-white transition active:scale-[.98] motion-reduce:transition-none">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 10a8 8 0 1 0-1 6M20 4v6h-6"/>
+          </svg>
+          重新加载
+        </button>
+        <button id="copy-resources" type="button" class="mt-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-medium text-slate-500 hover:bg-brand-50 hover:text-brand-700 dark:text-slate-300 dark:hover:bg-brand-900/30 dark:hover:text-brand-300">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <g class="copy-icon"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5a2 2 0 0 0-2-2H6a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/></g>
+            <path class="copy-done" d="m4 12 5 5L20 6"/>
+          </svg>
+          <span id="copy-label" aria-live="polite">复制诊断信息</span>
+        </button>
+      </main>
     </div>
   </div>
   <div id="app" class="max-w-7xl mx-auto p-4">

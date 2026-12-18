@@ -21,11 +21,15 @@ test("the production page has no external blocking dependencies and pins every r
 
 function fixture(intercept) {
   const timers = new Map(), calls = [], executed = [], elements = {};
-  const window = { quizAssets: assets };
+  const window = { quizAssets: assets, matchMedia: () => ({ matches: true }) };
   const state = { calls, executed, elements, window };
   const document = {
     baseURI: "https://example.org/", currentScript: { src: "" },
-    getElementById: id => elements[id] ??= { hidden: true },
+    documentElement: { classList: { toggle(name, value) { state[name] = value; } } },
+    getElementById: id => elements[id] ??= {
+      hidden: true, classList: { add() {}, remove() {} },
+      replaceChildren(...children) { this.children = children; },
+    },
     createElement: () => ({}),
     head: { appendChild({ textContent: key }) {
       executed.push(key);
@@ -95,9 +99,13 @@ test("timeout shows and copies only failed resource names without any runtime de
   await s.ready;
   assert.equal(s.started, undefined);
   assert.equal(s.elements["startup-failure"].hidden, false);
-  assert.equal(s.elements["missing-resources"].textContent, "Vue\n毛概题库");
+  assert.equal(s.dark, true);
+  assert.deepEqual(s.elements["missing-resources"].children.map(item => item.textContent), ["Vue", "毛概题库"]);
   await s.elements["copy-resources"].onclick();
   assert.equal(s.clipboard, "Vue\n毛概题库");
+  assert.equal(s.elements["copy-label"].textContent, "已复制");
+  s.tick(2000);
+  assert.equal(s.elements["copy-label"].textContent, "复制诊断信息");
   assert.equal(s.calls.filter(c => c.key === "maogai").length, 2);
 });
 

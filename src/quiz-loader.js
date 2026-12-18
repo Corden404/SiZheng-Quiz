@@ -143,23 +143,41 @@
   }
 
   function showFailure(missing) {
-    const names = missing.map(key => resources[key][0]).join("\n");
+    // The normal theme setup runs only after a successful mount.
+    const theme = storage().getItem("theme");
+    const dark = theme === "dark" || (theme === null && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.classList.toggle("dark", dark);
+
+    const names = missing.map(key => resources[key][0]);
     const list = document.getElementById("missing-resources");
-    list.textContent = names;
+    list.replaceChildren(...names.map(name => {
+      const item = document.createElement("li");
+      item.textContent = name;
+      return item;
+    }));
     const copy = document.getElementById("copy-resources");
-    copy.hidden = !names;
+    const label = document.getElementById("copy-label");
+    copy.hidden = names.length === 0;
+    let resetLabel;
     copy.onclick = async () => {
       try {
-        await navigator.clipboard.writeText(names);
-        copy.textContent = "已复制";
+        await navigator.clipboard.writeText(names.join("\n"));
       } catch {
         const range = document.createRange();
         range.selectNodeContents(list);
         const selection = window.getSelection();
         selection.removeAllRanges();
         selection.addRange(range);
-        document.execCommand("copy");
+        if (!document.execCommand("copy")) return;
+        selection.removeAllRanges();
       }
+      clearTimeout(resetLabel);
+      copy.classList.add("copied");
+      label.textContent = "已复制";
+      resetLabel = setTimeout(() => {
+        copy.classList.remove("copied");
+        label.textContent = "复制诊断信息";
+      }, 2000);
     };
     document.getElementById("retry-startup").onclick = () => location.reload();
     document.getElementById("app").hidden = true;
