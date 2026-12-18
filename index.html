@@ -1001,7 +1001,8 @@
               placeholder="输入密码" />
           </div>
           <p v-if="recoverySent" role="status" class="text-sm leading-relaxed rounded-lg p-3 bg-brand-50 text-brand-800 dark:bg-brand-900/40 dark:text-brand-200">
-            如果该邮箱已注册，你将收到重置链接。请查看收件箱和垃圾邮件。
+            如果该邮箱已注册，你将收到重置链接。
+            <strong class="block mt-1">没收到？请检查垃圾邮件文件夹。</strong>
           </p>
           <div v-if="authError" role="alert"
             class="text-red-500 dark:text-red-400 text-sm font-bold text-center bg-red-50 dark:bg-red-900/30 p-2 rounded">
