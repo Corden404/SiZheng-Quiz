@@ -8,10 +8,13 @@ const {
   countCodePoints,
   createEmptyProgress,
   migrateLegacyProgress,
+  mergePendingEdits,
   normalizeProgress,
   progressStorageKey,
+  readPendingEdits,
   readProgress,
   removeProgress,
+  savePendingEdits,
   validateNoteContent,
   writeProgress,
 } = require("../src/user-data-security.js");
@@ -49,6 +52,30 @@ test("uses separate storage keys for anonymous and signed-in progress", () => {
   assert.equal(progressStorageKey(null), "maogai_progress_v2:anonymous");
   assert.equal(progressStorageKey("user-a"), "maogai_progress_v2:user:user-a");
   assert.notEqual(progressStorageKey("user-a"), progressStorageKey("user-b"));
+});
+
+test("an offline edit affects only that user's changed fields after a late cloud read", () => {
+  const ids = new Set(["q1", "q2"]);
+  const storage = new MemoryStorage();
+  savePendingEdits(storage, "a", {
+    tags: { q1: { tag_star: false }, unknown: { tag_key: true } },
+    notes: { q2: "", unknown: "ignored" }, error_counts: { q1: 1, q2: 3 },
+  });
+  assert.deepEqual(readPendingEdits(storage, "b", ids), createEmptyProgress());
+  const edits = readPendingEdits(storage, "a", ids);
+  const cloud = {
+    tags: { q1: { tag_star: true, tag_key: true } },
+    notes: { q1: "cloud", q2: "removed" }, error_counts: { q1: 5 },
+    reported_questions: { q1: true },
+  };
+  const merged = mergePendingEdits(cloud, edits, ids);
+  assert.deepEqual(merged.tags, { q1: { tag_star: false, tag_key: true } });
+  assert.deepEqual(merged.notes, { q1: "cloud", q2: "" });
+  assert.deepEqual(merged.reported_questions, { q1: true });
+  assert.deepEqual(merged.error_counts, { q1: 5, q2: 3 });
+  assert.deepEqual(mergePendingEdits(merged, edits, ids), merged);
+  removeProgress(storage, "a");
+  assert.deepEqual(readPendingEdits(storage, "a", ids), createEmptyProgress());
 });
 
 test("migrates the legacy cache only to anonymous progress", () => {

@@ -1746,6 +1746,9 @@
         createEmptyProgress,
         migrateLegacyProgress,
         normalizeProgress,
+        mergePendingEdits,
+        readPendingEdits,
+        savePendingEdits,
         readProgress,
         removeProgress,
         validateNoteContent,
@@ -2042,6 +2045,11 @@
           const userProgress = ref(createEmptyProgress());
           const isAuthTransitioning = ref(false);
           let authTransitionVersion = 0;
+          let cloudReady = false;
+          let loadingProgress = false;
+          let pendingEdits = createEmptyProgress();
+          let editVersion = 0;
+          let progressWrite = null;
           const showAuth = ref(false);
           const authMode = ref("login");
           const authForm = ref({ email: "", password: "" });
@@ -2177,53 +2185,76 @@
             replaceQuizHistory("setup", 0);
           };
 
-          const applyAuthSession = async (session) => {
-            const transitionVersion = ++authTransitionVersion;
-            cancelPendingSync();
-            isAuthTransitioning.value = true;
-
-            const nextUser = session?.user || null;
-            currentUser.value = nextUser;
-            userProgress.value = createEmptyProgress();
-            mergeProgressToQuestions();
-            resetIdentityBoundView();
-
-            const targetUserId = nextUser?.id || null;
-            userProgress.value = readProgress(localStorage, targetUserId);
-            mergeProgressToQuestions();
-            resetIdentityBoundView();
-
-            if (!nextUser || !supabaseClient) {
-              isAuthTransitioning.value = false;
-              return;
-            }
-
+          const progressRequest = async (run) => {
+            const controller = new AbortController();
+            let timer;
             try {
-              const { data, error } = await supabaseClient
+              return await Promise.race([
+                run(controller.signal),
+                new Promise((_, reject) => {
+                  timer = setTimeout(() => {
+                    controller.abort();
+                    reject(new Error("Progress timeout"));
+                  }, 5000);
+                }),
+              ]);
+            } finally {
+              clearTimeout(timer);
+            }
+          };
+
+          const restoreCloudProgress = async () => {
+            const targetUserId = currentUser.value?.id;
+            if (!targetUserId || !supabaseClient || loadingProgress || cloudReady) return;
+            const transitionVersion = authTransitionVersion;
+            loadingProgress = true;
+            try {
+              const { data, error } = await progressRequest(signal => supabaseClient
                 .from("user_progress")
                 .select("progress_data")
                 .eq("user_id", targetUserId)
-                .maybeSingle();
+                .abortSignal(signal)
+                .maybeSingle());
               if (error) throw error;
               if (transitionVersion !== authTransitionVersion || currentUser.value?.id !== targetUserId) return;
 
               if (data?.progress_data) {
-                userProgress.value = normalizeProgress(data.progress_data, knownQuestionIds);
+                userProgress.value = mergePendingEdits(data.progress_data, pendingEdits, knownQuestionIds);
                 writeProgress(localStorage, targetUserId, userProgress.value);
                 mergeProgressToQuestions();
-                resetIdentityBoundView();
-                console.log("✅ 已加载当前账号的云端进度");
-              } else if (hasProgressData(userProgress.value)) {
+              }
+              cloudReady = true;
+              if (hasProgressData(pendingEdits) || (!data?.progress_data && hasProgressData(userProgress.value))) {
                 await syncProgressNow(targetUserId, userProgress.value);
               }
-            } catch (err) {
-              console.error("获取云端数据失败:", err);
-              showToast("云端进度加载失败，已使用当前账号的本地缓存。", "warning");
-            } finally {
+            } catch {
               if (transitionVersion === authTransitionVersion) {
-                isAuthTransitioning.value = false;
+                showToast("云端进度暂时不可用，已切换到当前账号的本地进度。", "warning");
               }
+            } finally {
+              if (transitionVersion === authTransitionVersion) loadingProgress = false;
             }
+          };
+
+          const applyAuthSession = async (session) => {
+            authTransitionVersion++;
+            cancelPendingSync();
+            isAuthTransitioning.value = true;
+            cloudReady = false;
+            loadingProgress = false;
+            const targetUserId = session?.user?.id || null;
+            try {
+              currentUser.value = session?.user || null;
+              pendingEdits = targetUserId
+                ? readPendingEdits(localStorage, targetUserId, knownQuestionIds)
+                : createEmptyProgress();
+              userProgress.value = readProgress(localStorage, targetUserId);
+              mergeProgressToQuestions();
+              resetIdentityBoundView();
+            } finally {
+              isAuthTransitioning.value = false;
+            }
+            if (targetUserId) await restoreCloudProgress();
           };
 
           onMounted(async () => {
@@ -2239,6 +2270,7 @@
             const client = await accountReady;
             if (!client) return;
 
+            window.addEventListener("online", restoreCloudProgress);
             // A delayed initial session must never interrupt an active guest quiz.
             let pendingSession = null;
             watch(status, (value) => {
@@ -2248,7 +2280,10 @@
                 applyAuthSession(session);
               }
             });
+            let sessionChange;
             client.auth.onAuthStateChange((_event, session) => {
+              clearTimeout(sessionChange);
+              isAuthTransitioning.value = false;
               const nextUser = session?.user || null;
               pendingSession = null;
               if ((nextUser?.id || null) === (currentUser.value?.id || null)) {
@@ -2260,7 +2295,7 @@
                 return;
               }
               isAuthTransitioning.value = true;
-              setTimeout(() => applyAuthSession(session), 0);
+              sessionChange = setTimeout(() => applyAuthSession(session), 0);
             });
           });
 
@@ -2630,31 +2665,58 @@
           };
 
           const syncProgressNow = async (expectedUserId, progress) => {
-            if (
-              !supabaseClient ||
-              !canSyncProgress(expectedUserId, currentUser.value?.id)
-            ) {
+            // Avoid an older, slower full-row update landing after the next one.
+            const version = authTransitionVersion;
+            const edit = editVersion;
+            while (progressWrite) {
+              await progressWrite.catch(() => {});
+              if (version !== authTransitionVersion || edit !== editVersion) return false;
+            }
+            if (!supabaseClient || !cloudReady || !canSyncProgress(expectedUserId, currentUser.value?.id)) {
               return false;
             }
-
-            const { error } = await supabaseClient.from("user_progress").upsert(
-              {
-                user_id: expectedUserId,
-                progress_data: progress,
-                updated_at: new Date().toISOString(),
-              },
-              { onConflict: "user_id" },
-            );
-            if (error) throw error;
-            return true;
+            try {
+              progressWrite = progressRequest(signal => supabaseClient.from("user_progress").upsert(
+                {
+                  user_id: expectedUserId,
+                  progress_data: normalizeProgress(progress, knownQuestionIds),
+                  updated_at: new Date().toISOString(),
+                },
+                { onConflict: "user_id" },
+              ).abortSignal(signal));
+              const { error } = await progressWrite;
+              if (error) throw error;
+              if (version !== authTransitionVersion || edit !== editVersion) return false;
+              pendingEdits = createEmptyProgress();
+              savePendingEdits(localStorage, expectedUserId, null);
+              return true;
+            } catch (error) {
+              if (version === authTransitionVersion) cloudReady = false;
+              throw error;
+            } finally {
+              progressWrite = null;
+            }
           };
 
-          const saveProgress = () => {
-            userProgress.value.last_updated = Date.now();
+          const saveProgress = (field, id, tag) => {
+            const progress = userProgress.value;
+            progress.last_updated = Date.now();
             const activeUserId = currentUser.value?.id || null;
-            writeProgress(localStorage, activeUserId, userProgress.value);
+            writeProgress(localStorage, activeUserId, progress);
 
             if (activeUserId && supabaseClient && !isAuthTransitioning.value) {
+              editVersion++;
+              if (field === "tags") {
+                pendingEdits.tags[id] = { ...pendingEdits.tags[id], [tag]: progress.tags[id][tag] };
+              } else {
+                pendingEdits[field][id] = progress[field][id];
+              }
+              pendingEdits.last_updated = progress.last_updated;
+              savePendingEdits(localStorage, activeUserId, pendingEdits);
+              if (!cloudReady) {
+                restoreCloudProgress();
+                return;
+              }
               cancelPendingSync();
               syncTargetUserId = activeUserId;
               syncTimeout = setTimeout(async () => {
@@ -2692,6 +2754,7 @@
             replaceQuizHistory("setup", 0);
             window.addEventListener("popstate", handleQuizHistoryPop);
           });
+          onUnmounted(() => window.removeEventListener("online", restoreCloudProgress));
           onUnmounted(() => window.removeEventListener("popstate", handleQuizHistoryPop));
           onUnmounted(() => clearQuestionCardAnimationTimer());
 
@@ -3467,7 +3530,7 @@
 
             if (!userProgress.value.tags[q.id]) userProgress.value.tags[q.id] = {};
             userProgress.value.tags[q.id][tagField] = newVal;
-            saveProgress();
+            saveProgress("tags", q.id, tagField);
           };
 
           const reportError = (id, isWrong) => {
@@ -3476,7 +3539,7 @@
             if (q) {
               q.error_count = (q.error_count || 0) + 1;
               userProgress.value.error_counts[id] = q.error_count;
-              saveProgress();
+              saveProgress("error_counts", id);
             }
           };
 
@@ -3833,7 +3896,7 @@
             saveBtnText.value = "保存中...";
             q.note = noteContent.value;
             userProgress.value.notes[q.id] = noteContent.value;
-            saveProgress();
+            saveProgress("notes", q.id);
 
             if (shareToPublic.value && currentUser.value && supabaseClient) {
               try {

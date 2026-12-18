@@ -16,6 +16,10 @@ function source(name) {
 function app() {
   const ref = value => ({ value });
   const state = { ...security, authTransitionVersion: 0, quizHistoryEpoch: 0,
+    cloudReady: false, loadingProgress: false, editVersion: 0, progressWrite: null, AbortController,
+    knownQuestionIds: new Set(["q1"]), pendingEdits: security.createEmptyProgress(),
+    hasProgressData: p => ["notes", "tags", "error_counts"].some(k => Object.keys(p[k]).length),
+    setTimeout(fn, ms) { state.timeout = { fn, ms }; }, clearTimeout() {},
     quizHistoryDepth: 2, questionTouchStart: { x: 1 }, questionCardAnimationTimer: 123,
     localStorage: { getItem: () => null }, cancelPendingSync() {}, mergeProgressToQuestions() {},
     replaceQuizHistory: (status, depth) => { state.history = { status, depth }; },
@@ -43,6 +47,7 @@ function app() {
   state.currentQuestion = { get value() { return state.queue.value[state.currentIndex.value] || {}; } };
   const names = ["resetIdentityBoundView", "resetQuestionState", "resetQuestionCardMotion",
     "clearQuestionCardAnimationTimer", "applyAuthSession", "logout", "startQuiz",
+    "progressRequest", "restoreCloudProgress", "syncProgressNow", "saveProgress",
     "fetchPublicNotes", "reportToGlobalStats", "selectOption", "nextQuestion", "handleQuizHistoryPop"];
   vm.createContext(state);
   vm.runInContext(names.map(source).join("\n") + `\nglobalThis.api = { ${names.join(",")} };`, state);
@@ -112,4 +117,66 @@ test("quiz interactions are blocked while authentication changes", () => {
   assert.deepEqual(s.userSelection.value, ["A"]);
   assert.equal(s.currentIndex.value, 0);
   assert.match(html, /:inert="isAuthTransitioning"/);
+});
+
+test("a hung progress request leaves practice usable and cannot write stale data", async () => {
+  const s = app();
+  let signal, finishRead, writes = 0;
+  const saved = new Map();
+  s.localStorage = {
+    getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k),
+  };
+  s.supabaseClient.from = () => ({
+    select() { return this; }, eq() { return this; },
+    abortSignal(value) { signal = value; return this; },
+    maybeSingle: () => new Promise(resolve => { finishRead = resolve; }),
+    upsert() { writes++; return this; },
+  });
+  const restoring = s.api.applyAuthSession({ user: { id: "a" } });
+  assert.equal(s.isAuthTransitioning.value, false);
+  s.status.value = "quiz";
+  s.userProgress.value.notes.q1 = "new";
+  s.api.saveProgress("notes", "q1");
+  assert.equal(s.timeout.ms, 5000);
+  s.timeout.fn();
+  await restoring;
+  assert.ok(signal.aborted);
+  finishRead({ data: { progress_data: { notes: { q1: "old" } } } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(s.status.value, "quiz");
+  assert.equal(s.userProgress.value.notes.q1, "new");
+  assert.equal(s.readPendingEdits(s.localStorage, "a", s.knownQuestionIds).notes.q1, "new");
+  assert.equal(writes, 0);
+  const retry = s.api.restoreCloudProgress();
+  finishRead({ data: { progress_data: { notes: { q1: "old" }, tags: { q1: { tag_key: true } } } } });
+  await retry;
+  assert.equal(s.status.value, "quiz");
+  assert.equal(s.userProgress.value.notes.q1, "new");
+  assert.equal(s.userProgress.value.tags.q1.tag_key, true);
+  assert.equal(writes, 1);
+  assert.equal(s.readPendingEdits(s.localStorage, "a", s.knownQuestionIds).notes.q1, undefined);
+});
+
+test("overlapping edits serialize cloud writes without clearing newer pending changes", async () => {
+  const s = app();
+  const writes = [], complete = [];
+  s.cloudReady = true;
+  let cleared = 0;
+  s.localStorage.removeItem = () => { cleared++; };
+  s.supabaseClient.from = () => ({
+    upsert(row) { writes.push(row.progress_data.notes.q1); return this; },
+    abortSignal() { return new Promise(resolve => complete.push(resolve)); },
+  });
+  const first = s.api.syncProgressNow("a", { notes: { q1: "first" } });
+  s.editVersion++;
+  const second = s.api.syncProgressNow("a", { notes: { q1: "second" } });
+  assert.deepEqual(writes, ["first"]);
+  complete[0]({});
+  assert.equal(await first, false);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(cleared, 0);
+  assert.deepEqual(writes, ["first", "second"]);
+  complete[1]({});
+  assert.equal(await second, true);
+  assert.equal(cleared, 1);
 });

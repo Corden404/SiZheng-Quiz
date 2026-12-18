@@ -130,8 +130,39 @@
     storage.setItem(progressStorageKey(userId), JSON.stringify(normalizeProgress(progress)));
   };
 
+  // Only replay fields actually edited while the latest cloud copy was unavailable.
+  const pendingKey = userId => progressStorageKey(userId) + ":edits";
+  const readPendingEdits = (storage, userId, ids) => {
+    try {
+      return normalizeProgress(JSON.parse(storage.getItem(pendingKey(userId))), ids);
+    } catch {
+      return createEmptyProgress();
+    }
+  };
+
+  const savePendingEdits = (storage, userId, edits) => {
+    if (!userId) return;
+    if (edits) storage.setItem(pendingKey(userId), JSON.stringify(normalizeProgress(edits)));
+    else storage.removeItem(pendingKey(userId));
+  };
+
+  const mergePendingEdits = (cloud, edits, ids) => {
+    const result = normalizeProgress(cloud, ids);
+    const local = normalizeProgress(edits, ids);
+    for (const [id, tags] of Object.entries(local.tags)) {
+      result.tags[id] = { ...result.tags[id], ...tags };
+    }
+    for (const [id, count] of Object.entries(local.error_counts)) {
+      result.error_counts[id] = Math.max(result.error_counts[id] || 0, count);
+    }
+    for (const [id, note] of Object.entries(local.notes)) result.notes[id] = note;
+    if (local.last_updated) result.last_updated = Math.max(result.last_updated || 0, local.last_updated);
+    return result;
+  };
+
   const removeProgress = (storage, userId) => {
     storage.removeItem(progressStorageKey(userId));
+    savePendingEdits(storage, userId, null);
   };
 
   const canSyncProgress = (expectedUserId, currentUserId) =>
@@ -145,6 +176,9 @@
     createEmptyProgress,
     migrateLegacyProgress,
     normalizeProgress,
+    mergePendingEdits,
+    readPendingEdits,
+    savePendingEdits,
     progressStorageKey,
     readProgress,
     removeProgress,
