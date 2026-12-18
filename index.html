@@ -1277,7 +1277,9 @@
           <!-- 模式额外输入 -->
           <div v-if="mode === 'random'" class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
             <span>抽取数量:</span>
-            <input type="number" min="1" step="1" required v-model.number="randomCount"
+            <input type="number" min="1" step="1" required v-model.number="randomCount" aria-label="抽取数量"
+              :aria-invalid="!Number.isSafeInteger(randomCount) || randomCount < 1"
+              @input="dismissCountWarning"
               class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1 w-20 text-center outline-none focus:border-brand-500 transition" />
           </div>
         </div>
@@ -1388,7 +1390,7 @@
               v-if="stats.wrong > 0">✗ {{ stats.wrong }}</span>
           </div>
         </div>
-        <button @click="openAnswerSheet" aria-haspopup="dialog"
+        <button @click="openAnswerSheet" @keydown.enter.stop aria-haspopup="dialog"
           class="border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition focus:outline-none focus:ring-2 focus:ring-brand-500">
           答题卡
         </button>
@@ -1461,25 +1463,25 @@
               </span>
             </div>
 
-            <div class="flex items-center gap-1.5">
-              <div
+            <div class="flex items-center gap-1.5" @keydown.enter.stop>
+              <button :aria-expanded="showErrorCount"
                 class="cursor-pointer select-none whitespace-nowrap mr-1 bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-800/50 text-xs px-2 py-1 rounded-md transition-colors"
                 @click="showErrorCount = !showErrorCount">
                 <span v-if="!showErrorCount" class="font-medium opacity-80">查看错误次数</span>
                 <span v-else class="font-bold">错: {{ currentQuestion.error_count || 0 }}</span>
-              </div>
+              </button>
               <button @click="toggleTag('tag_star')" :class="tagButtonClass(currentQuestion.tag_star, 'star')"
-                title="星标"
-                class="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center transition focus:outline-none">
+                title="星标" aria-label="星标" :aria-pressed="!!currentQuestion.tag_star"
+                class="w-8 h-8 rounded-full border flex items-center justify-center transition focus-visible:ring-2 focus-visible:ring-brand-500">
                 <span class="text-sm">⭐</span>
               </button>
-              <button @click="toggleTag('tag_key')" :class="tagButtonClass(currentQuestion.tag_key, 'key')" title="重点"
-                class="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center transition focus:outline-none">
+              <button @click="toggleTag('tag_key')" :class="tagButtonClass(currentQuestion.tag_key, 'key')" title="重点" aria-label="重点" :aria-pressed="!!currentQuestion.tag_key"
+                class="w-8 h-8 rounded-full border flex items-center justify-center transition focus-visible:ring-2 focus-visible:ring-brand-500">
                 <span class="text-sm">📌</span>
               </button>
               <button @click="toggleTag('tag_hard')" :class="tagButtonClass(currentQuestion.tag_hard, 'hard')"
-                title="难记"
-                class="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center transition focus:outline-none">
+                title="难记" aria-label="难记" :aria-pressed="!!currentQuestion.tag_hard"
+                class="w-8 h-8 rounded-full border flex items-center justify-center transition focus-visible:ring-2 focus-visible:ring-brand-500">
                 <span class="text-sm">🧠</span>
               </button>
             </div>
@@ -1549,6 +1551,7 @@
               <button v-for="opt in ['A','B','C','D','E','F']" :key="opt"
                 v-show="currentQuestion.options ? currentQuestion.options[opt] : (opt !== 'E' && opt !== 'F' || (opt === 'E' && hasOptionE) || (opt === 'F' && hasOptionF))"
                 @click="selectOption(opt)" :class="getOptionClass(opt)"
+                :data-answer-option="opt" :aria-pressed="userSelection.includes(opt)"
                 class="flex items-start text-left p-3 sm:p-4 border-2 rounded-xl transition-all duration-200 text-base sm:text-lg relative overflow-hidden group w-full">
 
                 <div
@@ -1573,6 +1576,7 @@
 
             <div v-if="isJudgment" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button v-for="opt in ['正确', '错误']" :key="opt" @click="selectOption(opt)" :class="getOptionClass(opt)"
+                :data-answer-option="opt" :aria-pressed="userSelection.includes(opt)"
                 class="py-3 sm:py-4 border-2 rounded-xl font-bold transition-all duration-200 text-lg sm:text-xl relative flex items-center overflow-hidden group">
                 <div class="w-full text-center">{{ opt }}</div>
                 <div v-if="userSelection.includes(opt)"
@@ -1582,10 +1586,10 @@
             </div>
 
             <div v-if="!hasSubmitted" class="text-right mt-3">
-              <span @click="giveUpAndShowAnswer"
+              <button @click="giveUpAndShowAnswer" @keydown.enter.stop
                 class="text-sm font-medium text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 cursor-pointer inline-flex items-center gap-1 transition-colors">
                 😵 不会，直接看解析 &raquo;
-              </span>
+              </button>
             </div>
           </div>
 
@@ -1612,12 +1616,12 @@
         </div>
 
         <!-- 📝 笔记功能区域 -->
-        <div class="mt-6 border-t border-slate-100 dark:border-slate-700/50 pt-5">
-          <div @click="toggleNoteArea"
+        <div @keydown.enter.stop class="mt-6 border-t border-slate-100 dark:border-slate-700/50 pt-5">
+          <button @click="toggleNoteArea" :aria-expanded="showNote"
             class="cursor-pointer text-indigo-500 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 text-sm flex items-center gap-1 select-none font-bold">
             <span class="transition-transform duration-200" :class="showNote ? 'rotate-90' : ''">▶</span>
             <span>📝 笔记与解题广场</span>
-          </div>
+          </button>
 
           <div v-if="showNote" data-swipe-ignore class="mt-4 fade-enter-active">
             <!-- 选项卡 -->
@@ -2633,6 +2637,9 @@
           );
           const isMemorizeMode = ref(false); // 新增：全局背题模式开关
           const randomCount = ref(20);
+          const dismissCountWarning = () => {
+            if (toastInfo.value.message === "抽取数量请填写正整数") toastInfo.value.show = false;
+          };
           const mistakeMinCount = ref(1);
           const globalMistakeMinRate = ref(20);
           const exportScopes = ref(["mistake"]);
@@ -3626,6 +3633,8 @@
 
             if (action.type === "select") {
               selectOption(action.option);
+              // Return Enter to answering after the user tabbed to a tag or the note panel.
+              document.querySelector('[data-answer-option="' + action.option + '"]')?.focus();
             } else if (action.type === "submit") {
               submitAnswer();
             } else if (action.type === "previous") {
@@ -4205,7 +4214,7 @@
             questionTagOptions,
             selectedQuestionTagSummary,
             isMemorizeMode,
-            randomCount,
+            randomCount, dismissCountWarning,
             mistakeMinCount,
             globalMistakeMinRate,
             exportScopes,
