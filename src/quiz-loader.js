@@ -2,6 +2,43 @@
   "use strict";
   const base = document.currentScript.src ? new URL("dist/", document.baseURI) : document.baseURI;
   const loaded = new Map();
+  const cacheName = "sizheng-assets-v1";
+
+  // Cache only the files in the build manifest, never requests made by the SDK.
+  async function cachedBytes(asset) {
+    try {
+      const cache = await caches.open(cacheName);
+      const hit = await cache.match(new URL(asset.path, base));
+      if (!hit) return;
+      const bytes = await hit.arrayBuffer();
+      const hash = await crypto.subtle.digest("SHA-384", bytes);
+      if (btoa(String.fromCharCode(...new Uint8Array(hash))) === asset.hash) return bytes;
+    } catch {
+      // Private browsing or storage policies may disable Cache Storage.
+    }
+  }
+
+  async function saveBytes(asset, bytes) {
+    try {
+      const cache = await caches.open(cacheName);
+      await cache.put(new URL(asset.path, base), new Response(bytes));
+    } catch {
+      // The current page still works if the cache is full or unavailable.
+    }
+  }
+
+  async function getBytes(asset) {
+    let timer;
+    const hit = await Promise.race([
+      cachedBytes(asset),
+      new Promise(resolve => { timer = setTimeout(resolve, 120); }),
+    ]);
+    clearTimeout(timer);
+    if (hit) return hit;
+    const bytes = await download(asset);
+    void saveBytes(asset, bytes);
+    return bytes;
+  }
 
   // Start another route only on error or after 2.5 s. A slow response can still win.
   function download(asset) {
@@ -57,7 +94,7 @@
 
   async function loadOnce(key) {
     const asset = window.quizAssets[key];
-    const bytes = await download(asset);
+    const bytes = await getBytes(asset);
     // Only the validated winner executes, even if two responses arrive together.
     const tag = document.createElement(key === "guideStyle" ? "style" : "script");
     tag.textContent = new TextDecoder().decode(bytes);
@@ -142,7 +179,10 @@
         mount();
       } catch {
         // An application exception is not evidence that any file failed to load.
-        showFailure([]);
+        return showFailure([]);
+      }
+      if (window.quizOffline && "serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
       }
     },
   };

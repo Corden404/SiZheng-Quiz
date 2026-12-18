@@ -60,4 +60,8 @@ const html = read("index.html")
   .replace(/<script src="((?:\.\/)?(?:src\/[\w-]+|config|dist\/manifest)\.js)(?:\?[^"]*)?"><\/script>/g,
     (_, path) => "<script>\n" + read(path).replace(/<\/script/gi, "<\\/script") + "\n</script>");
 if (/<script src=|rel="stylesheet"/.test(html)) throw Error("Unexpected blocking dependency in homepage");
-write("index.html", html);
+const revisionId = createHash("sha256").update(html).digest("hex").slice(0, 24);
+const paths = Object.values(assets).map(asset => asset.path);
+write("index.html", html.replace("</head>", '<script>window.quizOffline = "' + revisionId + '";</script>\n</head>'));
+write("sw.js", "const revision = " + JSON.stringify(revisionId) + ";\n" +
+  "const paths = " + JSON.stringify(paths) + ";\n" + read("src/offline-worker.js"));
