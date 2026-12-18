@@ -1277,7 +1277,7 @@
           <!-- 模式额外输入 -->
           <div v-if="mode === 'random'" class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
             <span>抽取数量:</span>
-            <input type="number" v-model.number="randomCount"
+            <input type="number" min="1" step="1" required v-model.number="randomCount"
               class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1 w-20 text-center outline-none focus:border-brand-500 transition" />
           </div>
         </div>
@@ -2255,6 +2255,9 @@
               types: sortedTypes,
             };
 
+            // Match the chapter picker while retaining the original order inside each chapter.
+            const chapterOrder = new Map(config.value.chapters.map((chapter, i) => [chapter, i]));
+            data.sort((a, b) => chapterOrder.get(a.chapter) - chapterOrder.get(b.chapter));
             selectedChapters.value = [...config.value.chapters];
             if (config.value.types.length > 0) selectedTypes.value = [...config.value.types];
             
@@ -3049,7 +3052,11 @@
           const startQuiz = async (memorize = false) => {
             if (isAuthTransitioning.value) return;
             const requestVersion = authTransitionVersion;
-            isMemorizeMode.value = memorize; // 设置当前模式
+            const count = randomCount.value;
+            if (mode.value === "random" && (!Number.isSafeInteger(count) || count < 1)) {
+              showToast("抽取数量请填写正整数", "warning");
+              return;
+            }
             const safeMistakeMinCount = Math.max(1, Number(mistakeMinCount.value || 1));
             let globalMistakeIds = new Set();
 
@@ -3109,8 +3116,9 @@
                 const j = Math.floor(Math.random() * (i + 1));
                 [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
               }
-              const count = Number(randomCount.value) || 20;
-              if (count < filtered.length) {
+              if (filtered.length && count > filtered.length) {
+                showToast("符合条件的题目只有 " + filtered.length + " 道，已全部抽取", "info");
+              } else if (count < filtered.length) {
                 filtered = filtered.slice(0, count);
               }
             }
@@ -3120,6 +3128,7 @@
               showToast("没有找到符合条件的题目", "info");
               return;
             }
+            isMemorizeMode.value = memorize;
             queue.value = filtered;
             currentIndex.value = 0;
             stats.value = { correct: 0, wrong: 0 };
