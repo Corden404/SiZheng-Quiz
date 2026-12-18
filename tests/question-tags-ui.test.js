@@ -9,11 +9,10 @@ test("loads the shared question tag module", () => {
   assert.match(html, /<script src="src\/question-tags\.js"><\/script>/);
 });
 
-test("cache-busts the generated stylesheet after layout changes", () => {
-  assert.match(
-    html,
-    /<link rel="stylesheet" href="style\.css\?v=question-tags-four-column">/,
-  );
+test("ships the current stylesheet with the homepage without a blocking CSS request", () => {
+  const built = fs.readFileSync("dist/index.html", "utf8");
+  assert.ok(built.includes(fs.readFileSync("style.css", "utf8").trim()));
+  assert.doesNotMatch(built, /<link rel="stylesheet"/);
 });
 
 test("quiz order contains only sequence and random", () => {

@@ -44,5 +44,6 @@ ROADMAP.md
 
 # Node.js
 node_modules/
+dist/
 style.css
 .worktrees/

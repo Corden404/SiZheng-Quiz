@@ -3,9 +3,13 @@
     "version": "1.0.0",
     "description": "Static quiz tool with Tailwind CSS optimization for Cloudflare Pages.",
     "scripts": {
-        "build": "npx tailwindcss -i ./src/input.css -o ./style.css --minify && node -e \"const fs=require('fs');let c=fs.readFileSync('index.html','utf8');c=c.replace(/<script src=\\\"https:\\/\\/cdn.tailwindcss.com\\\"><\\/script>/g,'');fs.writeFileSync('index.html',c);\""
+        "build": "tailwindcss -i ./src/input.css -o ./style.css --minify && node scripts/build-site.js"
     },
     "devDependencies": {
-        "tailwindcss": "^3.4.0"
+        "@supabase/supabase-js": "2.120.1",
+        "driver.js": "1.3.1",
+        "html2pdf.js": "0.14.0",
+        "tailwindcss": "^3.4.0",
+        "vue": "3.5.48"
     }
 }

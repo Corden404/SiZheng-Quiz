@@ -15,7 +15,7 @@ const publicNotesTemplate = html.slice(
 
 test("loads the user data security helper before the application", () => {
   const helper = html.indexOf('<script src="src/user-data-security.js"></script>');
-  const app = html.indexOf("document.addEventListener('DOMContentLoaded'");
+  const app = html.indexOf("QuizBoot.start(");
 
   assert.ok(helper >= 0, "security helper should be loaded");
   assert.ok(helper < app, "security helper should load before application setup");

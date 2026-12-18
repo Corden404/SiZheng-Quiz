@@ -5,7 +5,7 @@ const test = require("node:test");
 const html = fs.readFileSync("index.html", "utf8");
 
 test("quiz page loads and exposes the answer sheet", () => {
-  assert.match(html, /<script src="\.\/src\/answer-sheet\.js" defer><\/script>/);
+  assert.match(html, /<script src="\.\/src\/answer-sheet\.js"><\/script>/);
   assert.match(html, /@click="showAnswerSheet = true"/);
   assert.match(html, /答题卡/);
   assert.match(html, /v-if="showAnswerSheet"/);

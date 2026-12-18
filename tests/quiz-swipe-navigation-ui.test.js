@@ -5,7 +5,7 @@ const test = require("node:test");
 const html = fs.readFileSync("index.html", "utf8");
 
 test("quiz page loads and binds swipe navigation to the question card", () => {
-  assert.match(html, /<script src="\.\/src\/swipe-navigation\.js" defer><\/script>/);
+  assert.match(html, /<script src="\.\/src\/swipe-navigation\.js"><\/script>/);
   assert.match(html, /@touchstart\.passive="handleQuestionTouchStart"/);
   assert.match(html, /@touchmove="handleQuestionTouchMove"/);
   assert.match(html, /@touchend\.passive="handleQuestionTouchEnd"/);

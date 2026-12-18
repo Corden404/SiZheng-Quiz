@@ -108,6 +108,7 @@
       try {
         const parsed = JSON.parse(legacyValue);
         storage.setItem(ANONYMOUS_PROGRESS_KEY, JSON.stringify(normalizeProgress(parsed)));
+        if (storage.temporary) return;
       } catch {
         // A malformed legacy cache is discarded instead of being uploaded.
       }

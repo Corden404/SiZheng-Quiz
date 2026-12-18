@@ -7,57 +7,9 @@
   <title>刷题助手</title>
   <!-- 自定义图标 -->
   <link rel="icon" href="icon.png" type="image/png">
-  <!-- 引入 driver.js 导览库 -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.css" />
-  <!-- 引入构建后的静态 CSS (CF 构建后生成) -->
-  <link rel="stylesheet" href="style.css?v=question-tags-four-column">
-  <script>
-    window.tailwind = window.tailwind || {};
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
-          },
-          colors: {
-            brand: {
-              50: '#edfcf5',
-              100: '#d3f8e6',
-              200: '#aaf0d1',
-              300: '#73e2b7',
-              400: '#3acf99',
-              500: '#1ab47f',
-              600: '#0e9268',
-              700: '#0b7555',
-              800: '#0c5d45',
-              900: '#0b4d3a',
-            },
-            surface: {
-              50: '#f0f4f3',
-              100: '#e2e8f0',
-              700: '#1e2836',
-              800: '#161d2b',
-              900: '#0f1520',
-              950: '#0b1018',
-            },
-          },
-        },
-      },
-    };
-  </script>
-  <!-- 引入 Vue 3 生产版 (极致压缩，提升加载速度) -->
-  <script src="https://cdn.jsdelivr.net/npm/vue@3/dist/vue.global.prod.js" defer></script>
-  <!-- 引入 driver.js 核心逻辑 -->
-  <script src="https://cdn.jsdelivr.net/npm/driver.js@1.3.1/dist/driver.js.iife.js" defer></script>
-  <!-- 引入配置文件与 Supabase SDK -->
-  <script src="./config.js" defer></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-  <script src="./questions.js" defer></script>
-  <script src="./mayuan_questions.js" defer></script>
-  <script src="./src/answer-sheet.js" defer></script>
-  <script src="./src/swipe-navigation.js" defer></script>
-  <script src="./src/export-mistakes.js" defer></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="dist/manifest.js"></script>
+  <script src="src/quiz-loader.js"></script>
   <style>
     /* === Transitions === */
     .fade-enter-active,
@@ -706,6 +658,19 @@
 
 <body
   class="bg-surface-50 dark:bg-surface-950 text-slate-800 dark:text-slate-100 min-h-screen font-sans transition-colors duration-300">
+  <div id="startup-failure" role="alert" hidden
+    class="fixed inset-0 z-[300] bg-surface-50 dark:bg-surface-950">
+    <div class="min-h-screen flex items-center justify-center p-5">
+      <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-surface-800 shadow-xl p-7">
+        <h1 class="text-lg font-bold">加载失败</h1>
+        <div id="missing-resources" class="whitespace-pre-line my-4 text-sm leading-7 select-text"></div>
+        <div class="flex gap-3">
+          <button id="retry-startup" type="button" class="flex-1 rounded-xl bg-brand-600 hover:bg-brand-700 py-3 text-sm font-bold text-white">重新加载</button>
+          <button id="copy-resources" type="button" class="flex-1 rounded-xl bg-slate-100 dark:bg-slate-700 py-3 text-sm font-bold">复制诊断信息</button>
+        </div>
+      </div>
+    </div>
+  </div>
   <div id="app" class="max-w-7xl mx-auto p-4">
     <!-- 全局 Toast 提示 -->
     <div v-cloak v-if="toastInfo.show"
@@ -1763,11 +1728,15 @@
     </div>
   </div>
 
+  <script src="./config.js"></script>
+  <script src="./src/answer-sheet.js"></script>
+  <script src="./src/swipe-navigation.js"></script>
+  <script src="./src/export-mistakes.js"></script>
   <script src="src/keyboard-shortcuts.js?v=arrow-navigation"></script>
   <script src="src/question-tags.js"></script>
   <script src="src/user-data-security.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    QuizBoot.start(() => {
       const { createApp, ref, computed, onMounted, onUnmounted, nextTick, watch } = Vue;
       const {
         MAX_NOTE_LENGTH,
@@ -1802,18 +1771,19 @@
           setTimeout(() => { bar.remove(); count--; }, 5000);
         };
       })();
-      window.addEventListener("error", (e) => _showGlobalError("页面发生异常: " + e.message));
-      window.addEventListener("unhandledrejection", (e) => _showGlobalError("网络或数据异常: " + e.reason));
+      window.addEventListener("error", () => _showGlobalError("页面发生异常，请重试。"));
+      window.addEventListener("unhandledrejection", () => _showGlobalError("操作失败，请重试。"));
 
-      // 初始化 Supabase 客户端
-      const supabaseUrl = window.APP_CONFIG?.SUPABASE_URL || "";
-      const supabaseKey = window.APP_CONFIG?.SUPABASE_KEY || "";
+      const localStorage = QuizBoot.storage();
       let supabaseClient = null;
-      if (supabaseUrl && supabaseKey && window.supabase?.createClient) {
-        supabaseClient = window.supabase.createClient(supabaseUrl, supabaseKey, {
-          auth: { flowType: "implicit" }, // reset-password.html receives the recovery token in the fragment.
+      const accountReady = QuizBoot.account.then(loaded => {
+        const config = window.APP_CONFIG;
+        if (!loaded || !config?.SUPABASE_URL || !config.SUPABASE_KEY) return null;
+        supabaseClient = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_KEY, {
+          auth: { flowType: "implicit" },
         });
-      }
+        return supabaseClient;
+      }).catch(() => null);
 
       createApp({
         setup() {
@@ -1986,8 +1956,12 @@
           };
 
           // --- 新手指引 (driver.js) ---
-          const startGuide = () => {
+          const startGuide = async () => {
             if (localStorage.getItem("has_seen_guide_v1")) return;
+
+            const loaded = await Promise.all([QuizBoot.load("guideStyle"), QuizBoot.load("guide")]);
+            if (!loaded.every(Boolean) || status.value !== "setup" || showAuth.value ||
+                showAnnouncement.value || showExportModal.value || showAccountModal.value || showUpdateLogs.value) return;
 
             const driver = window.driver.js.driver;
             const driverObj = driver({
@@ -2050,7 +2024,7 @@
 
             if (
               localStorage.getItem("theme") === "dark" ||
-              (!("theme" in localStorage) && window.matchMedia("(prefers-color-scheme: dark)").matches)
+              (localStorage.getItem("theme") === null && window.matchMedia("(prefers-color-scheme: dark)").matches)
             ) {
               isDark.value = true;
               document.documentElement.classList.add("dark");
@@ -2261,30 +2235,35 @@
             // 初步渲染已经可以解除全局等待，提升体验感受
             isGlobalLoading.value = false;
 
-            // 检查并恢复登录状态 (后台静默运行)
-            if (supabaseClient) {
-              // 初始化时获取当前 session
-              const {
-                data: { session },
-              } = await supabaseClient.auth.getSession();
-              await applyAuthSession(session);
+            if (localStorage.temporary) showToast("浏览器存储不可用，本次练习仅临时保存。", "warning");
+            const client = await accountReady;
+            if (!client) return;
 
-              // 持续监听登录状态变化 (Token 刷新/退出等)
-              supabaseClient.auth.onAuthStateChange((_event, session) => {
-                const nextUser = session?.user || null;
-                if ((nextUser?.id || null) === (currentUser.value?.id || null)) {
-                  currentUser.value = nextUser;
-                  return;
-                }
-                isAuthTransitioning.value = true;
-                setTimeout(() => {
-                  applyAuthSession(session).catch((error) => {
-                    console.error("认证状态切换失败:", error);
-                  });
-                }, 0);
-              });
-            }
+            // A delayed initial session must never interrupt an active guest quiz.
+            let pendingSession = null;
+            watch(status, (value) => {
+              if (value === "setup" && pendingSession) {
+                const session = pendingSession;
+                pendingSession = null;
+                applyAuthSession(session);
+              }
+            });
+            client.auth.onAuthStateChange((_event, session) => {
+              const nextUser = session?.user || null;
+              pendingSession = null;
+              if ((nextUser?.id || null) === (currentUser.value?.id || null)) {
+                currentUser.value = nextUser;
+                return;
+              }
+              if (!currentUser.value && nextUser && status.value !== "setup" && !showAuth.value) {
+                pendingSession = session;
+                return;
+              }
+              isAuthTransitioning.value = true;
+              setTimeout(() => applyAuthSession(session), 0);
+            });
           });
+
           const switchAuthMode = (mode) => {
             authMode.value = mode;
             authError.value = "";
@@ -2292,7 +2271,8 @@
             recoverySent.value = false;
           };
 
-          const openAuthModal = (mode, email = "") => {
+          const openAuthModal = async (mode, email = "") => {
+            if (!supabaseClient) await accountReady;
             if (!supabaseClient) {
               showToast("账号服务暂时无法连接，请检查网络后刷新重试。", "warning");
               return;
@@ -3521,28 +3501,8 @@
             downloadBlob(blob, filename);
           };
 
-          const HTML2PDF_SCRIPT_SRC = "https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js";
           const PDF_EXPORT_CHUNK_SIZE = 18;
-          let html2pdfLoadPromise = null;
-
-          const loadHtml2pdfLibrary = () => {
-            if (typeof window.html2pdf === "function") return Promise.resolve(true);
-            if (html2pdfLoadPromise) return html2pdfLoadPromise;
-
-            html2pdfLoadPromise = new Promise((resolve) => {
-              const script = document.createElement("script");
-              script.src = HTML2PDF_SCRIPT_SRC;
-              script.async = true;
-              script.onload = () => resolve(typeof window.html2pdf === "function");
-              script.onerror = () => {
-                html2pdfLoadPromise = null;
-                resolve(false);
-              };
-              document.head.appendChild(script);
-            });
-
-            return html2pdfLoadPromise;
-          };
+          const loadHtml2pdfLibrary = () => QuizBoot.load("pdf");
 
           const createPdfExportElement = (html) => {
             const parsed = new DOMParser().parseFromString(html, "text/html");

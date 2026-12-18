@@ -63,9 +63,7 @@ test("toast appears above modal overlays", () => {
 
 test("pdf export lazy-loads the generator before falling back to the print page", () => {
   assert.doesNotMatch(html, /<script[^>]+html2pdf\.bundle\.min\.js[^>]*><\/script>/);
-  assert.match(html, /const loadHtml2pdfLibrary = \(\) => \{/);
-  assert.match(html, /document\.createElement\("script"\)/);
-  assert.match(html, /html2pdf\.bundle\.min\.js/);
+  assert.match(html, /const loadHtml2pdfLibrary = \(\) => QuizBoot\.load\("pdf"\)/);
   assert.match(html, /const exportMistakes = async \(format\) => \{/);
   assert.match(html, /await loadHtml2pdfLibrary\(\)/);
   assert.match(html, /html2pdf\(\)\.set\(/);
