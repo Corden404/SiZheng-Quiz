@@ -127,7 +127,7 @@
   };
 
   const writeProgress = (storage, userId, progress) => {
-    storage.setItem(progressStorageKey(userId), JSON.stringify(normalizeProgress(progress)));
+    return storage.setItem(progressStorageKey(userId), JSON.stringify(normalizeProgress(progress))) !== false;
   };
 
   // Only replay fields actually edited while the latest cloud copy was unavailable.

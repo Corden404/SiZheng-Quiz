@@ -894,6 +894,28 @@
       </div>
     </div>
 
+    <aside v-cloak v-if="currentUser || storageWarning"
+      class="mb-3 text-xs text-slate-600 dark:text-slate-300">
+      <div class="flex flex-wrap gap-2 items-center justify-end" role="status">
+        <span v-if="storageWarning" class="text-rose-700 dark:text-rose-300">本机存储异常，未同步的更改可能只在本页保留。请先复制重要笔记。</span>
+        <span v-if="currentUser">{{ syncLabels[syncState] }}</span>
+        <button v-if="currentUser && syncState === 'offline'" @click="restoreCloudProgress"
+          class="py-1 px-2 underline font-bold">重试同步</button>
+      </div>
+      <details v-for="(remote, id) in noteConflicts" :key="id"
+        class="mt-2 p-3 rounded-xl border border-amber-400 bg-amber-50 dark:bg-surface-800">
+        <summary class="font-bold cursor-pointer">{{ id }} 的笔记有两个版本，点击选择保留内容</summary>
+        <p class="mt-2 font-bold">本机保存的版本</p>
+        <p class="whitespace-pre-wrap break-words">{{ userProgress.notes[id] || '（空）' }}</p>
+        <p class="mt-2 font-bold">云端版本</p>
+        <p class="whitespace-pre-wrap break-words">{{ remote || '（空）' }}</p>
+        <div class="flex gap-4 mt-2 text-sm font-bold">
+          <button :disabled="syncState === 'syncing'" @click="resolveNote(id, true)" class="py-2 underline">保留本机版</button>
+          <button :disabled="syncState === 'syncing'" @click="resolveNote(id, false)" class="py-2 underline">保留云端版</button>
+        </div>
+      </details>
+    </aside>
+
     <!-- 导出错题弹窗 -->
     <div v-cloak v-if="showExportModal" @click.self="showExportModal = false"
       class="export-modal-shell fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200] fade-enter-active p-4">
@@ -1836,6 +1858,7 @@
   <script src="src/keyboard-shortcuts.js?v=arrow-navigation"></script>
   <script src="src/question-tags.js"></script>
   <script src="src/user-data-security.js"></script>
+  <script src="src/progress-sync.js"></script>
   <script>
     QuizBoot.start(() => {
       const { createApp, ref, computed, onMounted, onUnmounted, nextTick, watch } = Vue;
@@ -1847,9 +1870,6 @@
         createEmptyProgress,
         migrateLegacyProgress,
         normalizeProgress,
-        mergePendingEdits,
-        readPendingEdits,
-        savePendingEdits,
         readProgress,
         removeProgress,
         validateNoteContent,
@@ -2146,11 +2166,14 @@
           const userProgress = ref(createEmptyProgress());
           const isAuthTransitioning = ref(false);
           let authTransitionVersion = 0;
-          let cloudReady = false;
-          let loadingProgress = false;
-          let pendingEdits = createEmptyProgress();
-          let editVersion = 0;
-          let progressWrite = null;
+          let progressSync = null;
+          const syncState = ref("synced");
+          const noteConflicts = ref({});
+          const storageWarning = ref(false);
+          const syncLabels = {
+            pending: "等待同步", syncing: "正在同步", offline: "暂时无法同步，将自动重试",
+            synced: "进度已同步", conflict: "有笔记需要确认",
+          };
           const showAuth = ref(false);
           const authMode = ref("login");
           const authForm = ref({ email: "", password: "" });
@@ -2263,10 +2286,6 @@
             status.value = 'setup';
           };
 
-          const hasProgressData = (progress) =>
-            ["tags", "error_counts", "notes", "reported_questions"]
-              .some((key) => Object.keys(progress?.[key] || {}).length > 0);
-
           const resetIdentityBoundView = () => {
             status.value = "setup";
             queue.value = [];
@@ -2304,58 +2323,54 @@
             }
           };
 
-          const restoreCloudProgress = async () => {
-            const targetUserId = currentUser.value?.id;
-            if (!targetUserId || !supabaseClient || loadingProgress || cloudReady) return;
-            const transitionVersion = authTransitionVersion;
-            loadingProgress = true;
-            try {
-              const { data, error } = await progressRequest(signal => supabaseClient
-                .from("user_progress")
-                .select("progress_data")
-                .eq("user_id", targetUserId)
-                .abortSignal(signal)
-                .maybeSingle());
-              if (error) throw error;
-              if (transitionVersion !== authTransitionVersion || currentUser.value?.id !== targetUserId) return;
-
-              if (data?.progress_data) {
-                userProgress.value = mergePendingEdits(data.progress_data, pendingEdits, knownQuestionIds);
-                writeProgress(localStorage, targetUserId, userProgress.value);
-                mergeProgressToQuestions();
-              }
-              cloudReady = true;
-              if (hasProgressData(pendingEdits) || (!data?.progress_data && hasProgressData(userProgress.value))) {
-                await syncProgressNow(targetUserId, userProgress.value);
-              }
-            } catch {
-              if (transitionVersion === authTransitionVersion) {
-                showToast("云端进度暂时不可用，已切换到当前账号的本地进度。", "warning");
-              }
-            } finally {
-              if (transitionVersion === authTransitionVersion) loadingProgress = false;
-            }
+          const restoreCloudProgress = () => {
+            return progressSync?.refresh();
           };
 
           const applyAuthSession = async (session) => {
-            authTransitionVersion++;
-            cancelPendingSync();
+            const version = ++authTransitionVersion;
+            progressSync?.close();
+            progressSync = null;
+            noteConflicts.value = {};
             isAuthTransitioning.value = true;
-            cloudReady = false;
-            loadingProgress = false;
             const targetUserId = session?.user?.id || null;
             try {
               currentUser.value = session?.user || null;
-              pendingEdits = targetUserId
-                ? readPendingEdits(localStorage, targetUserId, knownQuestionIds)
-                : createEmptyProgress();
               userProgress.value = readProgress(localStorage, targetUserId);
               mergeProgressToQuestions();
               resetIdentityBoundView();
+              if (!targetUserId || !supabaseClient) return;
+              progressSync = ProgressSync.create({
+                owner: targetUserId, storage: localStorage, ids: knownQuestionIds, initial: userProgress.value,
+                async request(params) {
+                  if (version !== authTransitionVersion || !canSyncProgress(targetUserId, currentUser.value?.id)) {
+                    throw Error("Account changed");
+                  }
+                  const { data, error } = await progressRequest(signal =>
+                    supabaseClient.rpc("apply_progress_operations", params).abortSignal(signal));
+                  if (error) throw error;
+                  return data;
+                },
+                replace(doc) {
+                  userProgress.value = doc;
+                  if (!writeProgress(localStorage, targetUserId, doc)) storageWarning.value = true;
+                  mergeProgressToQuestions();
+                  // A background read can update an untouched editor, never a draft.
+                  if (noteContent.value === noteBase) {
+                    noteBase = currentQuestion.value.note || "";
+                    noteContent.value = noteBase;
+                  }
+                },
+                status(state, conflicts) {
+                  syncState.value = state;
+                  noteConflicts.value = conflicts;
+                  if (localStorage.temporary) storageWarning.value = true;
+                },
+              });
             } finally {
               isAuthTransitioning.value = false;
             }
-            if (targetUserId) await restoreCloudProgress();
+            await restoreCloudProgress();
           };
 
           onMounted(async () => {
@@ -2367,7 +2382,7 @@
             // 初步渲染已经可以解除全局等待，提升体验感受
             isGlobalLoading.value = false;
 
-            if (localStorage.temporary) showToast("浏览器存储不可用，本次练习仅临时保存。", "warning");
+            storageWarning.value = localStorage.temporary;
             const client = await accountReady;
             if (!client) return;
 
@@ -2533,6 +2548,8 @@
               });
               if (error) throw error;
 
+              progressSync?.close();
+              ProgressSync.clear(localStorage, deletedUserId);
               removeProgress(localStorage, deletedUserId);
               alert("账号已成功注销并清除所有数据。");
               showAccountModal.value = false;
@@ -2670,6 +2687,7 @@
           // 笔记相关
           const showNote = ref(false);
           const noteContent = ref("");
+          let noteBase = "";
           const noteCharacterCount = computed(() => countCodePoints(noteContent.value));
           const publicNoteBusy = ref(false);
           let publicNoteRead = 0;
@@ -2681,8 +2699,6 @@
           const stats = ref({ correct: 0, wrong: 0 });
           const attempts = ref({});
 
-          let syncTimeout = null;
-          let syncTargetUserId = null;
           const QUIZ_HISTORY_STATE_KEY = "maogaiQuizStatus";
           let quizHistoryDepth = 0;
           let quizHistoryEpoch = 0;
@@ -2759,96 +2775,47 @@
             replaceQuizHistory("setup", 0);
           };
 
-          const cancelPendingSync = () => {
-            if (syncTimeout) clearTimeout(syncTimeout);
-            syncTimeout = null;
-            syncTargetUserId = null;
-          };
-
-          const syncProgressNow = async (expectedUserId, progress) => {
-            // Avoid an older, slower full-row update landing after the next one.
-            const version = authTransitionVersion;
-            const edit = editVersion;
-            while (progressWrite) {
-              await progressWrite.catch(() => {});
-              if (version !== authTransitionVersion || edit !== editVersion) return false;
-            }
-            if (!supabaseClient || !cloudReady || !canSyncProgress(expectedUserId, currentUser.value?.id)) {
-              return false;
-            }
-            try {
-              progressWrite = progressRequest(signal => supabaseClient.from("user_progress").upsert(
-                {
-                  user_id: expectedUserId,
-                  progress_data: normalizeProgress(progress, knownQuestionIds),
-                  updated_at: new Date().toISOString(),
-                },
-                { onConflict: "user_id" },
-              ).abortSignal(signal));
-              const { error } = await progressWrite;
-              if (error) throw error;
-              if (version !== authTransitionVersion || edit !== editVersion) return false;
-              pendingEdits = createEmptyProgress();
-              savePendingEdits(localStorage, expectedUserId, null);
-              return true;
-            } catch (error) {
-              if (version === authTransitionVersion) cloudReady = false;
-              throw error;
-            } finally {
-              progressWrite = null;
-            }
-          };
-
           const saveProgress = (field, id, tag) => {
             const progress = userProgress.value;
             progress.last_updated = Date.now();
-            const activeUserId = currentUser.value?.id || null;
-            writeProgress(localStorage, activeUserId, progress);
-
-            if (activeUserId && supabaseClient && !isAuthTransitioning.value) {
-              editVersion++;
-              if (field === "tags") {
-                pendingEdits.tags[id] = { ...pendingEdits.tags[id], [tag]: progress.tags[id][tag] };
-              } else {
-                pendingEdits[field][id] = progress[field][id];
-              }
-              pendingEdits.last_updated = progress.last_updated;
-              savePendingEdits(localStorage, activeUserId, pendingEdits);
-              if (!cloudReady) {
-                restoreCloudProgress();
-                return;
-              }
-              cancelPendingSync();
-              syncTargetUserId = activeUserId;
-              syncTimeout = setTimeout(async () => {
-                const expectedUserId = syncTargetUserId;
-                syncTimeout = null;
-                syncTargetUserId = null;
-                try {
-                  if (await syncProgressNow(expectedUserId, userProgress.value)) {
-                    console.log("☁️ 进度已同步至云端");
-                  }
-                } catch (e) {
-                  console.error("云端同步异常:", e);
-                }
-              }, 1500);
+            const owner = currentUser.value?.id || null;
+            if (owner && progressSync && !isAuthTransitioning.value) {
+              if (field === "tags") progressSync.record({ kind: "tag", id, field: tag, value: progress.tags[id][tag] });
+              if (field === "notes") progressSync.record({ kind: "note", id, value: progress.notes[id], base: noteBase });
+              if (field === "error_counts") progressSync.record({ kind: "error", id });
+              if (field === "reported_questions") progressSync.record({ kind: "reported", id });
             }
+            const saved = writeProgress(localStorage, owner, progress);
+            if (!saved || localStorage.temporary) storageWarning.value = true;
+            return saved;
           };
 
-          const flushSync = () => {
-            if (!syncTimeout || !syncTargetUserId) return;
-            const expectedUserId = syncTargetUserId;
-            cancelPendingSync();
-            syncProgressNow(expectedUserId, userProgress.value).catch((error) => {
-              console.error("立即同步失败:", error);
-            });
+          const resolveNote = (id, keepLocal) => {
+            if (!progressSync || isAuthTransitioning.value || syncState.value === "syncing") return;
+            if (!window.confirm(keepLocal ? "用本机保存的笔记替换云端版？" : "放弃本机保存的笔记，采用云端版？")) return;
+            const local = userProgress.value.notes[id] || "";
+            if (!keepLocal) {
+              userProgress.value.notes[id] = noteConflicts.value[id];
+              writeProgress(localStorage, currentUser.value.id, userProgress.value);
+              mergeProgressToQuestions();
+              if (currentQuestion.value.id === id && noteContent.value === noteBase) {
+                noteBase = noteConflicts.value[id];
+                noteContent.value = noteBase;
+              }
+            }
+            progressSync.resolve(id, keepLocal, local);
           };
 
+          const flushSync = () => progressSync?.flush();
+          const onVisibility = () => document.hidden ? flushSync() : restoreCloudProgress();
           onMounted(() => {
-            document.addEventListener("visibilitychange", () => {
-              if (document.visibilityState === "hidden") flushSync();
-            });
-            window.addEventListener("beforeunload", flushSync);
+            document.addEventListener("visibilitychange", onVisibility);
+            window.addEventListener("pagehide", flushSync);
+          });
+          onUnmounted(() => {
+            progressSync?.close();
+            document.removeEventListener("visibilitychange", onVisibility);
+            window.removeEventListener("pagehide", flushSync);
           });
 
           onMounted(() => {
@@ -3164,7 +3131,8 @@
             showErrorCount.value = false;
             showNote.value = false;
             noteTab.value = 'private'; // 修复背题模式下广场空白的Bug：切题时重置为私有笔记，确保下次点开广场能触发请求
-            noteContent.value = currentQuestion.value.note || "";
+            noteBase = currentQuestion.value.note || "";
+            noteContent.value = noteBase;
             publicNoteRead++;
             publicNoteBusy.value = false;
             isLoadingPublicNotes.value = false;
@@ -3198,7 +3166,8 @@
             showErrorCount.value = false;
             showNote.value = isMemorizeMode.value || false;
             noteTab.value = "private";
-            noteContent.value = currentQuestion.value.note || "";
+            noteBase = currentQuestion.value.note || "";
+            noteContent.value = noteBase;
             publicNoteRead++;
             publicNoteBusy.value = false;
             isLoadingPublicNotes.value = false;
@@ -3952,8 +3921,6 @@
               return;
             }
 
-            console.log(`[全网易错] 正在为用户 ${currentUser.value.email} 上报题目 ${questionId}, 结果: ${isCorrect ? '正确' : '错误'}`);
-
             try {
               // 2. 调用我们在 Supabase 中写好的安全 RPC
               const { error } = await supabaseClient.rpc('report_question_attempt', {
@@ -3969,6 +3936,7 @@
 
               // 3. 上报成功后，在小本本里打个勾
               userProgress.value.reported_questions[questionId] = true;
+              saveProgress("reported_questions", questionId);
               console.log(`[全网易错] 上报成功！已记录到本地防刷本。`);
 
             } catch (err) {
@@ -3984,8 +3952,10 @@
             if (q.note && !noteContent.value.trim() && !window.confirm("确定清空这道题的私人笔记？")) return;
             q.note = noteContent.value;
             userProgress.value.notes[q.id] = noteContent.value;
-            saveProgress("notes", q.id);
-            showToast("私人笔记已在本机保存。", "success");
+            const saved = saveProgress("notes", q.id);
+            noteBase = q.note;
+            if (saved) showToast("私人笔记已在本机保存。", "success");
+            else showToast("本机保存失败，请复制笔记，避免刷新丢失。", "warning");
           };
 
           const changePublication = async (action, params) => {
@@ -4257,6 +4227,7 @@
 
             // 暴露认证相关的变量和方法给模板
             currentUser,
+            userProgress, storageWarning, syncState, syncLabels, noteConflicts, resolveNote, restoreCloudProgress,
             isAuthTransitioning,
             showAuth,
             authMode,
