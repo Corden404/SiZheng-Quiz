@@ -4,13 +4,22 @@ const test = require("node:test");
 
 const html = fs.readFileSync("index.html", "utf8");
 
-test("latest announcement explains quiz page experience improvements", () => {
+test("latest update explains both email password reset entry points", () => {
+  const listStart = html.indexOf("const announcementsList = [");
+  const latest = html.slice(listStart, html.indexOf("version: 6,", listStart));
+  assert.match(latest, /announcementsList = \[\s*\{\s*version: 7,\s*type: "update"/);
+  assert.match(latest, /新增邮箱重置密码功能/);
+  assert.match(latest, /忘记密码？.*注册邮箱.*邮件中的链接/);
+  assert.match(latest, /账号管理.*通过邮箱重置密码/);
+});
+
+test("update history retains the quiz page experience improvements", () => {
   const listStart = html.indexOf("const announcementsList = [");
   const versionSix = html.indexOf("version: 6", listStart);
   const versionFive = html.indexOf("version: 5", listStart);
 
   assert.ok(versionSix > listStart, "version 6 announcement should exist");
-  assert.ok(versionSix < versionFive, "version 6 should be the latest announcement");
+  assert.ok(versionSix < versionFive, "version 6 should precede version 5");
   assert.match(html, /title: "📱 刷题页体验优化"/);
   assert.match(html, /date: "2026-06-30"/);
   assert.match(html, /本次更新优化了刷题页的移动端和桌面端使用体验/);
