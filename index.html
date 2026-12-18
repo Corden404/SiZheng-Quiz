@@ -1388,44 +1388,53 @@
               v-if="stats.wrong > 0">✗ {{ stats.wrong }}</span>
           </div>
         </div>
-        <button @click="showAnswerSheet = true"
+        <button @click="openAnswerSheet" aria-haspopup="dialog"
           class="border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition focus:outline-none focus:ring-2 focus:ring-brand-500">
           答题卡
         </button>
       </div>
 
-      <div v-cloak v-if="showAnswerSheet"
-        class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200] p-4 fade-enter-active">
-        <div
-          class="bg-white dark:bg-surface-800 rounded-3xl shadow-2xl p-6 sm:p-8 max-w-lg w-full max-h-[85vh] overflow-y-auto custom-scrollbar border border-slate-200/60 dark:border-slate-700/40">
-          <div class="flex items-start justify-between gap-4 mb-5">
-            <div>
-              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 dark:text-slate-100">答题卡</h2>
-              <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                已做 {{ answerSheetSummary.answered }} / {{ answerSheetSummary.total }}，未做 {{ answerSheetSummary.unanswered }}
-              </p>
-            </div>
-            <button @click="showAnswerSheet = false"
-              class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-2xl leading-none transition"
-              aria-label="关闭答题卡">×</button>
+      <dialog v-cloak v-if="showAnswerSheet" ref="sheetDialog" aria-labelledby="sheet-title"
+        @cancel.prevent="closeAnswerSheet"
+        class="m-auto bg-white dark:bg-surface-800 text-slate-700 dark:text-slate-200 rounded-3xl shadow-2xl p-4 sm:p-6 max-w-lg w-[92vw] max-h-[90vh] overflow-y-auto custom-scrollbar backdrop:bg-black/50">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 id="sheet-title" class="text-xl font-extrabold">答题卡</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              {{ isMemorizeMode ? '已看' : '已做' }} {{ answerSheetSummary.answered }} / {{ answerSheetSummary.total }}，
+              {{ isMemorizeMode ? '未看' : '未做' }} {{ answerSheetSummary.unanswered }}
+            </p>
           </div>
-
-          <div class="flex flex-wrap items-center gap-3 mb-5 text-xs font-bold text-slate-500 dark:text-slate-400">
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-brand-500"></span>当前</span>
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500"></span>已做</span>
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600"></span>未做</span>
-          </div>
-
-          <div class="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2">
-            <button v-for="(question, index) in queue" :key="question.id || index"
-              @click="goToQuestion(index)"
-              :class="answerSheetButtonClass(question, index)"
-              class="h-10 rounded-xl border text-sm font-extrabold transition focus:outline-none focus:ring-2 focus:ring-brand-500">
-              {{ index + 1 }}
-            </button>
-          </div>
+          <button @click="closeAnswerSheet" class="p-2 text-2xl leading-none" aria-label="关闭答题卡">×</button>
         </div>
-      </div>
+        <form @submit.prevent="goToQuestion(sheetNumber - 1)" class="flex flex-wrap items-center gap-2 text-sm mb-4">
+          <input type="number" min="1" :max="queue.length" required v-model.number="sheetNumber"
+            aria-label="跳转题号" placeholder="题号" class="w-20 rounded-lg border dark:border-slate-600 bg-transparent p-2">
+          <button class="rounded-lg bg-brand-700 text-white font-bold px-3 py-2">跳转</button>
+          <button type="button" @click="jumpUnanswered" :disabled="!answerSheetSummary.unanswered"
+            class="ml-auto font-bold text-brand-700 dark:text-brand-300 disabled:opacity-50 py-2">
+            {{ isMemorizeMode ? '下一道未看' : '下一道未答' }}
+          </button>
+        </form>
+        <div class="flex flex-wrap items-center gap-3 mb-3 text-xs font-bold">
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-brand-600"></span>当前</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-200"></span>{{ isMemorizeMode ? '已看' : '已做' }}</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-slate-300"></span>{{ isMemorizeMode ? '未看' : '未做' }}</span>
+        </div>
+        <div class="grid grid-cols-5 sm:grid-cols-6 gap-2">
+          <button v-for="{ question, index } in sheetQuestions" :key="question.id"
+            @click="goToQuestion(index)" :aria-current="index === currentIndex ? 'step' : undefined"
+            :aria-label="sheetLabel(question, index)" :class="answerSheetButtonClass(question, index)"
+            class="h-10 rounded-xl border text-sm font-extrabold transition focus:ring-2 focus:ring-brand-500">
+            {{ index + 1 }}
+          </button>
+        </div>
+        <div v-if="sheetPages > 1" class="flex justify-between items-center text-sm mt-3">
+          <button @click="sheetPage--" :disabled="!sheetPage" class="py-2 font-bold disabled:opacity-40">上一页</button>
+          <span aria-live="polite">第 {{ sheetPage + 1 }} / {{ sheetPages }} 页</span>
+          <button @click="sheetPage++" :disabled="sheetPage + 1 >= sheetPages" class="py-2 font-bold disabled:opacity-40">下一页</button>
+        </div>
+      </dialog>
 
       <!-- 题目卡片 -->
       <div class="min-h-[400px] flex flex-col">
@@ -1809,7 +1818,7 @@
           <div
             class="bg-indigo-50 dark:bg-indigo-900/20 px-10 py-6 rounded-2xl border border-indigo-100 dark:border-indigo-800/50 shadow-sm">
             <div class="text-indigo-500 dark:text-indigo-400 text-sm font-bold uppercase mb-2 text-center">本次背题数量</div>
-            <div class="text-6xl font-extrabold text-indigo-700 dark:text-indigo-300 text-center">{{ queue.length }}
+            <div class="text-6xl font-extrabold text-indigo-700 dark:text-indigo-300 text-center">{{ answerSheetSummary.answered }}
             </div>
           </div>
         </div>
@@ -3178,7 +3187,8 @@
               hasSubmitted: !!hasSubmitted.value,
               isCorrect: !!isCorrect.value,
               subjectiveStatus: subjectiveStatus.value || "pending",
-              graded: computeGraded(),
+              viewed: isMemorizeMode.value,
+              graded: !isMemorizeMode.value && computeGraded(),
             };
           };
 
@@ -3211,6 +3221,7 @@
             if (!attempt) {
               resetQuestionState();
               if (isMemorizeMode.value) {
+                attempts.value[q.id] = { viewed: true };
                 hasSubmitted.value = true;
                 showNote.value = true;
               }
@@ -3231,6 +3242,30 @@
             nextTick(() => {
               if (textarea.value) textarea.value.style.height = "auto";
             });
+          };
+
+          const sheetDialog = ref(null);
+          const sheetPage = ref(0);
+          const sheetNumber = ref("");
+          const sheetPages = computed(() => Math.ceil(queue.value.length / AnswerSheet.PAGE_SIZE));
+          const sheetQuestions = computed(() => AnswerSheet.getPage(queue.value, sheetPage.value));
+          const openAnswerSheet = () => {
+            sheetPage.value = Math.floor(currentIndex.value / AnswerSheet.PAGE_SIZE);
+            sheetNumber.value = "";
+            showAnswerSheet.value = true;
+            nextTick(() => sheetDialog.value?.showModal());
+          };
+          const closeAnswerSheet = () => {
+            sheetDialog.value?.close();
+            showAnswerSheet.value = false;
+          };
+          const jumpUnanswered = () => {
+            goToQuestion(AnswerSheet.nextUnanswered(queue.value, attempts.value, currentIndex.value));
+          };
+          const sheetLabel = (question, index) => {
+            const done = AnswerSheet.isQuestionAnswered(question, attempts.value[question.id]);
+            const label = isMemorizeMode.value ? (done ? "已看" : "未看") : (done ? "已做" : "未做");
+            return "第 " + (index + 1) + " 题，" + label;
           };
 
           const answerSheetButtonClass = (question, index) => {
@@ -3262,11 +3297,12 @@
 
           const goToQuestion = (index) => {
             if (isAuthTransitioning.value || status.value !== "quiz") return;
-            if (index < 0 || index >= queue.value.length) return;
+            if (!Number.isInteger(index) || index < 0 || index >= queue.value.length) return;
             storeCurrentAttempt();
             currentIndex.value = index;
             loadQuestionState();
-            showAnswerSheet.value = false;
+            closeAnswerSheet();
+            scrollQuizPageToTop();
           };
 
           const getTouchPoint = (event) =>
@@ -4209,6 +4245,8 @@
             showErrorCount,
             showAnswerSheet,
             answerSheetSummary,
+            sheetDialog, sheetPage, sheetNumber, sheetPages, sheetQuestions, sheetLabel,
+            openAnswerSheet, closeAnswerSheet, jumpUnanswered,
             answerSheetButtonClass,
             goToQuestion,
             questionCardViewport,
