@@ -123,6 +123,16 @@
     const fallback = new Map();
     return {
       temporary: false,
+      retry() {
+        this.temporary = false;
+        // Replay failed writes and removals only, keeping failures in memory.
+        for (const [key, value] of [...fallback]) {
+          if (value === null) this.removeItem(key);
+          else this.setItem(key, value);
+        }
+        this.keys();
+        return !this.temporary;
+      },
       keys() {
         const result = new Set(fallback.keys());
         try {

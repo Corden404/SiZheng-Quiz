@@ -898,6 +898,7 @@
       class="mb-3 text-xs text-slate-600 dark:text-slate-300">
       <div class="flex flex-wrap gap-2 items-center justify-end" role="status">
         <span v-if="storageWarning" class="text-rose-700 dark:text-rose-300">本机存储异常，未同步的更改可能只在本页保留。请先复制重要笔记。</span>
+        <button v-if="storageWarning" @click="retryStorage" class="py-1 px-2 underline font-bold">重试本机保存</button>
         <span v-if="currentUser">{{ syncLabels[syncState] }}</span>
         <button v-if="currentUser && syncState === 'offline'" @click="restoreCloudProgress"
           class="py-1 px-2 underline font-bold">重试同步</button>
@@ -1672,6 +1673,7 @@
                   保存私人笔记
                 </button>
               </div>
+              <button v-if="storageWarning && noteContent" @click="copyNote" class="mt-2 py-1 text-xs font-bold underline">复制笔记内容</button>
               <p class="text-xs mt-2 text-slate-600 dark:text-slate-300">私人保存不会更新或撤回公开版。可在解题广场撤回自己的笔记。</p>
             </div>
 
@@ -2788,6 +2790,21 @@
             const saved = writeProgress(localStorage, owner, progress);
             if (!saved || localStorage.temporary) storageWarning.value = true;
             return saved;
+          };
+
+          const retryStorage = () => {
+            storageWarning.value = !localStorage.retry();
+            if (storageWarning.value) showToast("本机仍无法保存，请检查存储权限或可用空间。", "warning");
+            else showToast("本机存储已恢复。", "success");
+          };
+
+          const copyNote = async () => {
+            try {
+              await navigator.clipboard.writeText(noteContent.value);
+              showToast("已复制笔记内容。", "success");
+            } catch {
+              showToast("无法访问剪贴板，请在输入框中选中笔记并复制。", "warning");
+            }
           };
 
           const resolveNote = (id, keepLocal) => {
@@ -3954,7 +3971,7 @@
             userProgress.value.notes[q.id] = noteContent.value;
             const saved = saveProgress("notes", q.id);
             noteBase = q.note;
-            if (saved) showToast("私人笔记已在本机保存。", "success");
+            if (saved && !localStorage.temporary) showToast("私人笔记已在本机保存。", "success");
             else showToast("本机保存失败，请复制笔记，避免刷新丢失。", "warning");
           };
 
@@ -3964,12 +3981,16 @@
             publicNoteBusy.value = true;
             isLoadingPublicNotes.value = false;
             try {
-              const { error } = await progressRequest(signal => action === "withdraw"
+              const { data, error } = await progressRequest(signal => action === "withdraw"
                 ? supabaseClient.rpc('withdraw_public_note', params).abortSignal(signal)
                 : supabaseClient.rpc('upsert_public_note', params).abortSignal(signal));
               if (read !== publicNoteRead) return;
               if (error) throw error;
-              showToast(action === "withdraw" ? "已撤回公开版，私人笔记未更改。" : "已发布到解题广场。", "success");
+              if (action === "withdraw" && data === false) {
+                showToast("没有找到可撤回的公开版，已重新读取广场。", "info");
+              } else {
+                showToast(action === "withdraw" ? "已撤回公开版，私人笔记未更改。" : "已发布到解题广场。", "success");
+              }
               publicNoteBusy.value = false;
               if (noteTab.value === "public") fetchPublicNotes();
             } catch {
@@ -4227,6 +4248,7 @@
 
             // 暴露认证相关的变量和方法给模板
             currentUser,
+            retryStorage, copyNote,
             userProgress, storageWarning, syncState, syncLabels, noteConflicts, resolveNote, restoreCloudProgress,
             isAuthTransitioning,
             showAuth,
