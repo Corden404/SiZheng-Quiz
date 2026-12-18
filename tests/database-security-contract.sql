@@ -39,10 +39,10 @@ begin
     raise exception 'authenticated must execute public-note wrappers';
   end if;
 
-  if has_function_privilege('anon', 'public.delete_user()', 'execute')
-     or has_function_privilege('authenticated', 'public.delete_user()', 'execute')
-     or has_function_privilege('anon', 'public.toggle_note_like(uuid)', 'execute')
-     or has_function_privilege('authenticated', 'public.toggle_note_like(uuid)', 'execute') then
+  if has_function_privilege('anon', to_regprocedure('public.delete_user()'), 'execute')
+     or has_function_privilege('authenticated', to_regprocedure('public.delete_user()'), 'execute')
+     or has_function_privilege('anon', to_regprocedure('public.toggle_note_like(uuid)'), 'execute')
+     or has_function_privilege('authenticated', to_regprocedure('public.toggle_note_like(uuid)'), 'execute') then
     raise exception 'legacy mutation RPCs remain executable';
   end if;
 

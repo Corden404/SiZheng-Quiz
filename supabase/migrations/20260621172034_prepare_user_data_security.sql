@@ -1,3 +1,59 @@
+-- Bootstrap only the tables that predate migration tracking. Existing projects
+-- keep their pre-cutover grants and policies until the finalize migration.
+do $bootstrap$
+begin
+  if to_regclass('public.user_progress') is null then
+    create table public.user_progress (
+      user_id uuid primary key default auth.uid(),
+      progress_data jsonb,
+      updated_at timestamptz default now()
+    );
+    alter table public.user_progress enable row level security;
+    create policy own_progress on public.user_progress for all to authenticated
+      using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+    revoke all on public.user_progress from public, anon, authenticated;
+    grant select, insert, update on public.user_progress to authenticated;
+  end if;
+
+  if to_regclass('public.public_notes') is null then
+    create table public.public_notes (
+      id uuid primary key default gen_random_uuid(),
+      question_id text not null,
+      user_id uuid not null references auth.users(id) on delete cascade,
+      user_email text not null,
+      content text not null,
+      created_at timestamptz not null default now(),
+      likes integer not null default 0
+    );
+    alter table public.public_notes enable row level security;
+    revoke all on public.public_notes from public, anon, authenticated;
+  end if;
+
+  if to_regclass('public.note_likes') is null then
+    create table public.note_likes (
+      id uuid primary key default gen_random_uuid(),
+      note_id uuid not null references public.public_notes(id) on delete cascade,
+      user_id uuid not null references auth.users(id) on delete cascade,
+      created_at timestamptz not null default now(),
+      unique (note_id, user_id)
+    );
+    alter table public.note_likes enable row level security;
+    revoke all on public.note_likes from public, anon, authenticated;
+  end if;
+
+  if to_regclass('public.user_question_reports') is null then
+    create table public.user_question_reports (
+      user_id uuid not null,
+      question_id text not null,
+      created_at timestamptz default now(),
+      primary key (user_id, question_id)
+    );
+    alter table public.user_question_reports enable row level security;
+    revoke all on public.user_question_reports from public, anon, authenticated;
+  end if;
+end
+$bootstrap$;
+
 create schema if not exists private_security;
 
 revoke all on schema private_security from public, anon, authenticated;
