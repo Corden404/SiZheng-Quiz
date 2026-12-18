@@ -12,8 +12,8 @@ function fixture() {
     removeItem: k => disk.delete(k),
   };
   const s = { storage, disk, calls };
-  s.start = (owner = "a") => sync.create({
-    storage, owner, ids: new Set(["q1", "q2"]),
+  s.start = (owner = "a", initial) => sync.create({
+    storage, owner, initial, ids: new Set(["q1", "q2"]),
     timers: { setTimeout(fn) { s.retry = fn; }, clearTimeout() {} },
     request(params) { calls.push(params); return s.reply(params); },
     replace(doc) { s.doc = doc; },
@@ -99,5 +99,23 @@ test("old pending edits are converted once and drained in bounded batches", asyn
   assert.deepEqual(s.calls.map(c => c.p_operations.length), [64,3]);
   assert.equal(s.calls[0].p_operations[0].kind, "floor");
   assert.equal(s.calls[0].p_operations[1].value, "legacy");
+  assert.equal(s.disk.size, 0);
+});
+
+test("a missing cloud row is seeded before edits made during a failed initial read", async () => {
+  const s = fixture();
+  const account = s.start("a", { tags: { q1: { tag_star: true } }, error_counts: { q2: 5 } });
+  s.reply = async () => { throw Error("timeout"); };
+  await account.refresh();
+  account.record({ kind: "tag", id: "q1", field: "tag_star", value: false });
+  account.record({ kind: "error", id: "q2" });
+  s.reply = ({ p_operations }) => p_operations.length
+    ? { revision: 1, conflicts: {} }
+    : { revision: 0, missing: true, conflicts: {} };
+  await account.flush();
+  assert.equal(s.calls.length, 3);
+  assert.deepEqual(s.calls[2].p_operations.map(op => [op.kind, op.value]), [
+    ["tag", true], ["floor", 5], ["tag", false], ["error", undefined],
+  ]);
   assert.equal(s.disk.size, 0);
 });

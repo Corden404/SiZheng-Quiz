@@ -58,11 +58,14 @@
     }
     queue.sort((a, b) => a.order - b.order);
     let order = queue.at(-1)?.order || 0;
+    function persist(change, position) {
+      const item = { ...change, op: uuid(), order: position };
+      storage.setItem(key(item), JSON.stringify(item));
+      return item;
+    }
     function append(change) {
       order = Math.max(order + 1, Date.now());
-      const item = { ...change, op: uuid(), order };
-      storage.setItem(key(item), JSON.stringify(item));
-      queue.push(item);
+      queue.push(persist(change, order));
     }
     const legacy = readPendingEdits(storage, owner, ids);
     const migrated = legacyOperations(legacy);
@@ -84,8 +87,10 @@
       running = true;
       try {
         do {
-          const batch = queue.filter(item => !blocked(item)).slice(0, 64);
-          if (!batch.length && !refresh) break;
+          // A cached account with no known server row needs a read before
+          // its first write, even if the preceding read timed out.
+          const batch = seed.length ? [] : queue.filter(item => !blocked(item)).slice(0, 64);
+          if (!batch.length && !refresh && !seed.length) break;
           emit("syncing");
           const result = await request({
             p_owner: owner,
@@ -96,9 +101,13 @@
           if (!Number.isSafeInteger(result?.revision) || !result.conflicts ||
               (result.missing && batch.length)) throw Error("Invalid progress response");
 
-          if (result.missing && !queue.length && seed.length) {
-            seed.splice(0).forEach(append);
+          if (result.missing && seed.length) {
+            // A slow first read may overlap new edits. Replay the older
+            // snapshot first so it cannot undo a newer tag or note.
+            const before = (queue[0]?.order ?? Date.now()) - seed.length;
+            queue = seed.map((change, i) => persist(change, before + i)).concat(queue);
           }
+          seed.length = 0;
           revision = result.revision;
           refresh = false;
           Object.assign(conflicts, result.conflicts);
@@ -130,7 +139,7 @@
       record(change) {
         if (closed) return;
         append(change);
-        emit("pending");
+        emit(running ? "syncing" : "pending");
         schedule(1200);
       },
       refresh: () => flush(true),
