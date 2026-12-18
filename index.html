@@ -1640,17 +1640,17 @@
               </div>
               <div
                 class="flex justify-between items-center mt-2 border-t border-amber-200/50 dark:border-amber-700/30 pt-2">
-                <label class="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
-                  <input type="checkbox" v-model="shareToPublic"
-                    class="rounded text-indigo-500 focus:ring-indigo-500 dark:bg-slate-700 dark:border-slate-600"
-                    :disabled="!currentUser" />
-                  <span :class="!currentUser ? 'opacity-50' : ''">分享到解题广场 (需登录)</span>
-                </label>
+                <button v-if="currentUser" @click="publishNote" :disabled="publicNoteBusy"
+                  class="text-xs font-bold text-indigo-700 dark:text-indigo-300 py-2 disabled:opacity-50">
+                  {{ publicNoteBusy ? '处理中…' : '发布到解题广场' }}
+                </button>
+                <span v-else class="text-xs text-slate-500 dark:text-slate-400">登录后可公开分享</span>
                 <button @click="saveNote"
-                  class="bg-amber-500 dark:bg-amber-600 hover:bg-amber-600 dark:hover:bg-amber-700 text-white text-xs px-3 py-1.5 rounded-lg transition shadow font-bold">
-                  {{ saveBtnText }}
+                  class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-3 py-2 rounded-lg transition shadow font-bold">
+                  保存私人笔记
                 </button>
               </div>
+              <p class="text-xs mt-2 text-slate-600 dark:text-slate-300">私人保存不会更新或撤回公开版。可在解题广场撤回自己的笔记。</p>
             </div>
 
             <!-- 解题广场区 -->
@@ -1690,6 +1690,8 @@
                       <span class="text-[10px] text-slate-400">{{ new Date(pn.created_at).toLocaleDateString()
                         }}</span>
                     </div>
+                    <button v-if="pn.isMine" @click="withdrawNote(pn)" :disabled="publicNoteBusy"
+                      class="ml-auto mr-2 text-xs py-2 text-rose-600 dark:text-rose-300 disabled:opacity-50">撤回公开版</button>
                     <button @click.stop="toggleLike(pn)"
                       class="flex items-center gap-1 px-2 py-1 rounded-full text-xs font-bold transition-colors"
                       :class="pn.isLikedByMe ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-500' : 'bg-slate-50 dark:bg-slate-700 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600'">
@@ -2669,9 +2671,9 @@
           const showNote = ref(false);
           const noteContent = ref("");
           const noteCharacterCount = computed(() => countCodePoints(noteContent.value));
-          const saveBtnText = ref("保存笔记");
+          const publicNoteBusy = ref(false);
+          let publicNoteRead = 0;
           const noteTab = ref('private');
-          const shareToPublic = ref(false);
           const publicNotes = ref([]);
           const isLoadingPublicNotes = ref(false);
 
@@ -3163,8 +3165,9 @@
             showNote.value = false;
             noteTab.value = 'private'; // 修复背题模式下广场空白的Bug：切题时重置为私有笔记，确保下次点开广场能触发请求
             noteContent.value = currentQuestion.value.note || "";
-            saveBtnText.value = "保存笔记";
-            shareToPublic.value = false;
+            publicNoteRead++;
+            publicNoteBusy.value = false;
+            isLoadingPublicNotes.value = false;
             publicNotes.value = [];
             showAllNotes.value = false;
             nextTick(() => {
@@ -3194,9 +3197,11 @@
             subjectiveStatus.value = attempt.subjectiveStatus || "pending";
             showErrorCount.value = false;
             showNote.value = isMemorizeMode.value || false;
+            noteTab.value = "private";
             noteContent.value = currentQuestion.value.note || "";
-            saveBtnText.value = "保存笔记";
-            shareToPublic.value = false;
+            publicNoteRead++;
+            publicNoteBusy.value = false;
+            isLoadingPublicNotes.value = false;
             publicNotes.value = [];
             showAllNotes.value = false;
             nextTick(() => {
@@ -3971,57 +3976,59 @@
             }
           };
 
-          const saveNote = async () => {
-            if (isAuthTransitioning.value) return;
+          const saveNote = () => {
             const q = currentQuestion.value;
-            if (!q?.id) {
-              saveBtnText.value = "保存失败";
-              return;
-            }
-
-            const privateValidation = validateNoteContent(noteContent.value, { public: false });
-            if (!privateValidation.ok) {
-              showToast(privateValidation.message, "error");
-              return;
-            }
-            if (shareToPublic.value) {
-              const publicValidation = validateNoteContent(noteContent.value, { public: true });
-              if (!publicValidation.ok) {
-                showToast(publicValidation.message, "error");
-                return;
-              }
-            }
-
-            saveBtnText.value = "保存中...";
+            if (!q?.id || isAuthTransitioning.value) return;
+            const validation = validateNoteContent(noteContent.value);
+            if (!validation.ok) return showToast(validation.message, "error");
+            if (q.note && !noteContent.value.trim() && !window.confirm("确定清空这道题的私人笔记？")) return;
             q.note = noteContent.value;
             userProgress.value.notes[q.id] = noteContent.value;
             saveProgress("notes", q.id);
+            showToast("私人笔记已在本机保存。", "success");
+          };
 
-            if (shareToPublic.value && currentUser.value && supabaseClient) {
-              try {
-                const { error } = await supabaseClient.rpc('upsert_public_note', {
-                  p_question_id: q.id,
-                  p_content: noteContent.value
-                });
-                if (error) throw error;
-              } catch (error) {
-                console.error("发布公开笔记失败:", error);
-                saveBtnText.value = "私人笔记已保存";
-                showToast("私人笔记已保存，但公开分享失败。", "warning");
-                return;
-              }
+          const changePublication = async (action, params) => {
+            if (!currentUser.value || !supabaseClient || isAuthTransitioning.value || publicNoteBusy.value) return;
+            const read = ++publicNoteRead;
+            publicNoteBusy.value = true;
+            isLoadingPublicNotes.value = false;
+            try {
+              const { error } = await progressRequest(signal => action === "withdraw"
+                ? supabaseClient.rpc('withdraw_public_note', params).abortSignal(signal)
+                : supabaseClient.rpc('upsert_public_note', params).abortSignal(signal));
+              if (read !== publicNoteRead) return;
+              if (error) throw error;
+              showToast(action === "withdraw" ? "已撤回公开版，私人笔记未更改。" : "已发布到解题广场。", "success");
+              publicNoteBusy.value = false;
+              if (noteTab.value === "public") fetchPublicNotes();
+            } catch {
+              if (read === publicNoteRead) showToast("未能确认操作结果，请重新查看解题广场。", "warning");
+            } finally {
+              if (read === publicNoteRead) publicNoteBusy.value = false;
             }
+          };
 
-            saveBtnText.value = "✅ 已保存";
-            setTimeout(() => {
-              saveBtnText.value = "保存笔记";
-            }, 2000);
+          const publishNote = () => {
+            if (!currentUser.value || !currentQuestion.value.id) return;
+            const content = noteContent.value.trim();
+            const validation = validateNoteContent(content, { public: true });
+            if (!validation.ok) return showToast(validation.message, "error");
+            if (!window.confirm("将以下文字发布给其他用户，并替换本题已有公开版？私人笔记不会同步保存。\n\n" + content)) return;
+            return changePublication("publish", { p_question_id: currentQuestion.value.id, p_content: content });
+          };
+
+          const withdrawNote = note => {
+            if (!note.isMine || note.question_id !== currentQuestion.value.id) return;
+            if (!window.confirm("撤回这条公开笔记及其点赞？私人笔记将保留。")) return;
+            return changePublication("withdraw", { p_note_id: note.id });
           };
 
           const showAllNotes = ref(false);
 
           const fetchPublicNotes = async () => {
-            if (isAuthTransitioning.value) return;
+            if (isAuthTransitioning.value || publicNoteBusy.value) return;
+            const read = ++publicNoteRead;
             const requestVersion = authTransitionVersion;
             const q = currentQuestion.value;
             if (!q || !q.id || !supabaseClient) return;
@@ -4035,7 +4042,7 @@
               const { data, error } = await supabaseClient.rpc('get_public_notes', {
                 p_question_id: q.id
               });
-              if (requestVersion !== authTransitionVersion || currentQuestion.value.id !== q.id) return;
+              if (read !== publicNoteRead || requestVersion !== authTransitionVersion || currentQuestion.value.id !== q.id) return;
               if (error) throw error;
 
               publicNotes.value = (data || []).map(note => ({
@@ -4048,14 +4055,12 @@
                 isMine: Boolean(note.is_mine),
                 isLikedByMe: Boolean(note.is_liked_by_me)
               }));
-
-              shareToPublic.value = publicNotes.value.some(note => note.isMine);
             } catch (err) {
-              if (requestVersion !== authTransitionVersion || currentQuestion.value.id !== q.id) return;
+              if (read !== publicNoteRead || requestVersion !== authTransitionVersion || currentQuestion.value.id !== q.id) return;
               console.error("加载公开笔记失败:", err);
               showToast("公开笔记加载失败，请稍后重试。", "error");
             } finally {
-              if (requestVersion === authTransitionVersion && currentQuestion.value.id === q.id) {
+              if (read === publicNoteRead && requestVersion === authTransitionVersion && currentQuestion.value.id === q.id) {
                 isLoadingPublicNotes.value = false;
               }
             }
@@ -4208,10 +4213,11 @@
             noteCharacterCount,
             MAX_NOTE_LENGTH,
             saveNote,
-            saveBtnText,
+            publishNote,
+            withdrawNote,
+            publicNoteBusy,
             toggleTag,
             noteTab,
-            shareToPublic,
             publicNotes,
             showAllNotes,
             isLoadingPublicNotes,

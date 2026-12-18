@@ -15,7 +15,7 @@ function source(name) {
 
 function app() {
   const ref = value => ({ value });
-  const state = { ...security, authTransitionVersion: 0, quizHistoryEpoch: 0,
+  const state = { ...security, publicNoteRead: 0, authTransitionVersion: 0, quizHistoryEpoch: 0,
     cloudReady: false, loadingProgress: false, editVersion: 0, progressWrite: null, AbortController,
     knownQuestionIds: new Set(["q1"]), pendingEdits: security.createEmptyProgress(),
     hasProgressData: p => ["notes", "tags", "error_counts"].some(k => Object.keys(p[k]).length),
@@ -36,8 +36,8 @@ function app() {
     isStartingQuiz: false, showAnswerSheet: true, showExportModal: true, isLoadingPublicNotes: true,
     userSelection: ["A"], userInputText: "private answer", hasSubmitted: true, isCorrect: true,
     subjectiveStatus: "correct", showErrorCount: true, showNote: true, noteTab: "public",
-    noteContent: "private note", shareToPublic: true, publicNotes: [{ content: "old" }],
-    showAllNotes: true, saveBtnText: "saved", textarea: null,
+    noteContent: "private note", publicNoteBusy: false, publicNotes: [{ content: "old" }],
+    showAllNotes: true, textarea: null,
     questionCardOffsetX: 40, questionCardTransitionMs: 220, questionCardViewportMinHeight: "400px",
     isQuestionCardAnimating: true, allQuestions: [{ id: "q1", chapter: "one", type: "choice" }],
     selectedChapters: ["one"], selectedTypes: ["choice"], selectedQuestionTags: ["global_mistake"],
@@ -48,7 +48,7 @@ function app() {
   const names = ["resetIdentityBoundView", "resetQuestionState", "resetQuestionCardMotion",
     "clearQuestionCardAnimationTimer", "applyAuthSession", "logout", "startQuiz",
     "progressRequest", "restoreCloudProgress", "syncProgressNow", "saveProgress",
-    "fetchPublicNotes", "reportToGlobalStats", "selectOption", "nextQuestion", "handleQuizHistoryPop"];
+    "saveNote", "publishNote", "changePublication", "withdrawNote", "fetchPublicNotes", "reportToGlobalStats", "selectOption", "nextQuestion", "handleQuizHistoryPop"];
   vm.createContext(state);
   vm.runInContext(names.map(source).join("\n") + `\nglobalThis.api = { ${names.join(",")} };`, state);
   return state;
@@ -61,7 +61,7 @@ test("logout clears the whole quiz session before another identity can use it", 
   assert.equal(s.status.value, "setup");
   for (const name of ["queue", "userSelection", "publicNotes"]) assert.equal(s[name].value.length, 0, name);
   for (const name of ["userInputText", "noteContent", "questionCardViewportMinHeight"]) assert.equal(s[name].value, "", name);
-  for (const name of ["showAnswerSheet", "showExportModal", "hasSubmitted", "isCorrect", "isMemorizeMode", "showNote", "shareToPublic", "isQuestionCardAnimating"]) assert.equal(s[name].value, false, name);
+  for (const name of ["showAnswerSheet", "showExportModal", "hasSubmitted", "isCorrect", "isMemorizeMode", "showNote", "publicNoteBusy", "isQuestionCardAnimating"]) assert.equal(s[name].value, false, name);
   assert.equal(s.subjectiveStatus.value, "pending");
   assert.equal(s.stats.value.correct + s.stats.value.wrong, 0);
   assert.equal(Object.keys(s.attempts.value).length, 0);
@@ -95,7 +95,43 @@ test("late public-note results cannot restore the previous identity's view", asy
   resolve({ data: [{ id: "note", content: "old", is_mine: true }], error: null });
   await fetch;
   assert.equal(s.publicNotes.value.length, 0);
-  assert.equal(s.shareToPublic.value, false);
+  assert.equal(s.publicNoteBusy.value, false);
+});
+
+test("a delayed publication lookup cannot turn private save into publication", async () => {
+  const s = app();
+  let release;
+  const calls = [];
+  s.supabaseClient.rpc = name => {
+    calls.push(name);
+    return new Promise(resolve => { release = resolve; });
+  };
+  const pending = s.api.fetchPublicNotes();
+  s.noteTab.value = "private";
+  s.noteContent.value = "only me";
+  release({ data: [{ id: "n", question_id: "q1", content: "old", is_mine: true }] });
+  await pending;
+  s.cloudReady = true;
+  s.localStorage.setItem = () => {};
+  s.api.saveNote();
+  assert.equal(s.userProgress.value.notes.q1, "only me");
+  assert.deepEqual(calls, ["get_public_notes"]);
+  assert.doesNotMatch(html, /shareToPublic/);
+  s.window.confirm = () => false;
+  s.api.publishNote();
+  assert.deepEqual(calls, ["get_public_notes"]);
+  s.window.confirm = () => true;
+  s.supabaseClient.rpc = (name, params) => {
+    calls.push([name, { ...params }]);
+    return { abortSignal: async () => ({ error: null }) };
+  };
+  await s.api.publishNote();
+  await s.api.withdrawNote(s.publicNotes.value[0]);
+  assert.deepEqual(calls.slice(1), [
+    ["upsert_public_note", { p_question_id: "q1", p_content: "only me" }],
+    ["withdraw_public_note", { p_note_id: "n" }],
+  ]);
+  assert.equal(s.userProgress.value.notes.q1, "only me");
 });
 
 test("late statistics results cannot mark progress under the next identity", async () => {
