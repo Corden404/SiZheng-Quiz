@@ -3,6 +3,9 @@
   const base = document.currentScript.src ? new URL("dist/", document.baseURI) : document.baseURI;
   const loaded = new Map();
   const cacheName = "sizheng-assets-v1";
+  const LOAD_TIMEOUT = 3 * 60_000;
+  const RETRY_WINDOW = 5 * 60_000;
+  const RETRY_INTERVAL = 5_000;
 
   // Cache only the files in the build manifest, never requests made by the SDK.
   async function cachedBytes(asset) {
@@ -27,7 +30,7 @@
     }
   }
 
-  async function getBytes(asset) {
+  async function getBytes(asset, until) {
     let timer;
     const hit = await Promise.race([
       cachedBytes(asset),
@@ -35,18 +38,18 @@
     ]);
     clearTimeout(timer);
     if (hit) return hit;
-    const bytes = await download(asset);
+    const bytes = await download(asset, until);
     void saveBytes(asset, bytes);
     return bytes;
   }
 
   // Start another route only on error or after 2.5 s. A slow response can still win.
-  function download(asset) {
+  function download(asset, until) {
     const urls = [new URL(asset.path, base).href, ...asset.mirrors];
     const controller = new AbortController();
     return new Promise((resolve, reject) => {
       let next = 0, pending = 0, stagger;
-      const deadline = setTimeout(() => finish(null), 8000);
+      const deadline = setTimeout(() => finish(null), until - Date.now());
 
       function finish(bytes) {
         clearTimeout(stagger);
@@ -58,6 +61,7 @@
 
       async function tryNext() {
         clearTimeout(stagger);
+        if (Date.now() >= until) return finish(null);
         const url = urls[next++];
         pending++;
         if (next < urls.length) stagger = setTimeout(tryNext, 2500);
@@ -92,9 +96,11 @@
     pdf: ["PDF 导出组件", () => typeof window.html2pdf === "function"],
   };
 
-  async function loadOnce(key) {
+  async function loadOnce(key, until) {
     const asset = window.quizAssets[key];
-    const bytes = await getBytes(asset);
+    const bytes = await getBytes(asset, until);
+    // A suspended tab can receive a response before its overdue timeout fires.
+    if (Date.now() >= until) throw new Error("Resource timeout");
     // Only the validated winner executes, even if two responses arrive together.
     const tag = document.createElement(key === "guideStyle" ? "style" : "script");
     tag.textContent = new TextDecoder().decode(bytes);
@@ -102,9 +108,10 @@
     if (!resources[key][1]()) throw new Error("Resource unavailable");
   }
 
-  function load(key) {
+  function load(key, retryUntil = Infinity) {
     if (!loaded.has(key)) {
-      loaded.set(key, loadOnce(key).then(() => true, () => {
+      const until = Math.min(Date.now() + LOAD_TIMEOUT, retryUntil);
+      loaded.set(key, loadOnce(key, until).then(() => true, () => {
         loaded.delete(key);
         return false;
       }));
@@ -142,26 +149,30 @@
     };
   }
 
+  function renderMissing(missing) {
+    const list = document.getElementById("missing-resources");
+    list.replaceChildren(...Array.from(missing, key => {
+      const item = document.createElement("li");
+      item.textContent = resources[key][0];
+      return item;
+    }));
+  }
+
   function showFailure(missing) {
     // The normal theme setup runs only after a successful mount.
     const theme = storage().getItem("theme");
     const dark = theme === "dark" || (theme === null && window.matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.classList.toggle("dark", dark);
 
-    const names = missing.map(key => resources[key][0]);
+    renderMissing(missing);
     const list = document.getElementById("missing-resources");
-    list.replaceChildren(...names.map(name => {
-      const item = document.createElement("li");
-      item.textContent = name;
-      return item;
-    }));
     const copy = document.getElementById("copy-resources");
     const label = document.getElementById("copy-label");
-    copy.hidden = names.length === 0;
+    copy.hidden = missing.size === 0;
     let resetLabel;
     copy.onclick = async () => {
       try {
-        await navigator.clipboard.writeText(names.join("\n"));
+        await navigator.clipboard.writeText(Array.from(list.children, item => item.textContent).join("\n"));
       } catch {
         const range = document.createRange();
         range.selectNodeContents(list);
@@ -184,24 +195,61 @@
     document.getElementById("startup-failure").hidden = false;
   }
 
+  function mountQuiz(mount) {
+    document.getElementById("startup-failure").hidden = true;
+    document.getElementById("app").hidden = false;
+    try {
+      mount();
+    } catch {
+      // An application exception is not evidence that any file failed to load.
+      return showFailure(new Set());
+    }
+    if (window.quizOffline && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+  }
+
+  function retryMissing(missing, mount) {
+    // One shared deadline starting when the failure screen becomes visible.
+    const until = Date.now() + RETRY_WINDOW;
+    const interval = setInterval(retry, RETRY_INTERVAL);
+    const deadline = setTimeout(stop, RETRY_WINDOW);
+    window.addEventListener("online", retry);
+
+    function stop() {
+      clearInterval(interval);
+      clearTimeout(deadline);
+      window.removeEventListener("online", retry);
+    }
+
+    function retry() {
+      if (Date.now() >= until) return stop();
+      for (const key of missing) {
+        // A slow download keeps its place. Other resources can retry independently.
+        if (loaded.has(key)) continue;
+        load(key, until).then(ok => {
+          if (!ok || Date.now() >= until) return;
+          missing.delete(key);
+          renderMissing(missing);
+          if (missing.size) return;
+          stop();
+          mountQuiz(mount);
+        });
+      }
+    }
+  }
+
   const core = ["vue", "maogai", "mayuan"];
-  const ready = Promise.all(core.map(load));
+  const ready = Promise.all(core.map(key => load(key)));
   const account = load("account");
   window.QuizBoot = {
     load, account, storage,
     async start(mount) {
       const results = await ready;
-      const missing = core.filter((_, i) => !results[i]);
-      if (missing.length) return showFailure(missing);
-      try {
-        mount();
-      } catch {
-        // An application exception is not evidence that any file failed to load.
-        return showFailure([]);
-      }
-      if (window.quizOffline && "serviceWorker" in navigator) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
-      }
+      const missing = new Set(core.filter((_, i) => !results[i]));
+      if (!missing.size) return mountQuiz(mount);
+      showFailure(missing);
+      retryMissing(missing, mount);
     },
   };
 })();

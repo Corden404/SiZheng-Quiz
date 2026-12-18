@@ -21,8 +21,9 @@ test("the production page has no external blocking dependencies and pins every r
 
 function fixture(intercept) {
   const timers = new Map(), calls = [], executed = [], elements = {};
-  const window = { quizAssets: assets, matchMedia: () => ({ matches: true }) };
-  const state = { calls, executed, elements, window };
+  let now = 0;
+  const window = Object.assign(new EventTarget(), { quizAssets: assets, matchMedia: () => ({ matches: true }) });
+  const state = { calls, executed, elements, window, mounts: 0, reloads: 0 };
   const document = {
     baseURI: "https://example.org/", currentScript: { src: "" },
     documentElement: { classList: { toggle(name, value) { state[name] = value; } } },
@@ -41,23 +42,38 @@ function fixture(intercept) {
   };
   vm.runInNewContext(source, {
     window, document, URL, TextDecoder, AbortController,
+    Date: { now: () => now },
+    location: { reload: () => state.reloads++ },
     navigator: { clipboard: { writeText: text => { state.clipboard = text; } } },
-    setTimeout(fn, delay) { timers.set(fn, delay); return fn; },
+    setTimeout(fn, delay) { timers.set(fn, { at: now + delay }); return fn; },
     clearTimeout(fn) { timers.delete(fn); },
+    setInterval(fn, delay) { timers.set(fn, { at: now + delay, interval: delay }); return fn; },
+    clearInterval(fn) { timers.delete(fn); },
     async fetch(url, init) {
       const key = Object.keys(assets).find(k => url.endsWith(assets[k].path) || assets[k].mirrors.includes(url));
       assert.equal(init.integrity, "sha384-" + assets[key].hash);
       assert.equal(init.credentials, "omit");
       assert.equal(init.referrerPolicy, "no-referrer");
-      calls.push({ key, url, signal: init.signal });
+      calls.push({ key, url, signal: init.signal, at: now });
       await intercept?.(key, url);
       return { ok: true, arrayBuffer: async () => new TextEncoder().encode(key).buffer };
     },
   });
-  state.tick = delay => {
-    for (const [fn, ms] of [...timers]) if (delay === ms && timers.delete(fn)) fn();
+  state.tick = async delay => {
+    const end = now + delay;
+    await settle();
+    while (timers.size) {
+      const [fn, timer] = [...timers].sort((a, b) => a[1].at - b[1].at)[0];
+      if (timer.at > end) break;
+      now = timer.at;
+      if (timer.interval) timer.at += timer.interval;
+      else timers.delete(fn);
+      fn();
+      await settle();
+    }
+    now = end;
   };
-  state.ready = window.QuizBoot.start(() => { state.started = true; });
+  state.ready = window.QuizBoot.start(() => { state.started = true; state.mounts++; });
   return state;
 }
 
@@ -77,7 +93,7 @@ test("a slow primary loses to a mirror and must not execute a second time", asyn
   const primary = new Promise(resolve => { release = resolve; });
   const s = fixture((key, url) => key === "vue" && url.includes("example.org") ? primary : undefined);
   await settle();
-  s.tick(2500);
+  await s.tick(2500);
   await s.ready;
   assert.ok(s.started);
   assert.equal(s.calls.filter(c => c.key === "vue").length, 2);
@@ -93,9 +109,10 @@ test("timeout shows and copies only failed resource names without any runtime de
     if (key === "vue") return stalled;
   });
   await settle();
-  s.tick(2500);
-  s.tick(5000);
-  s.tick(8000);
+  await s.tick(179_999);
+  assert.equal(s.elements["startup-failure"], undefined);
+  assert.deepEqual(s.calls.filter(c => c.key === "vue").map(c => c.at), [0, 2500, 5000]);
+  await s.tick(1);
   await s.ready;
   assert.equal(s.started, undefined);
   assert.equal(s.elements["startup-failure"].hidden, false);
@@ -104,9 +121,77 @@ test("timeout shows and copies only failed resource names without any runtime de
   await s.elements["copy-resources"].onclick();
   assert.equal(s.clipboard, "Vue\n毛概题库");
   assert.equal(s.elements["copy-label"].textContent, "已复制");
-  s.tick(2000);
+  await s.tick(2000);
   assert.equal(s.elements["copy-label"].textContent, "复制诊断信息");
   assert.equal(s.calls.filter(c => c.key === "maogai").length, 2);
+});
+
+test("retry downloads only missing files, updates diagnostics and mounts once on reconnect", async () => {
+  const failed = new Set(["vue", "mayuan"]);
+  const s = fixture(key => {
+    if (failed.has(key)) throw Error("offline");
+  });
+  await s.ready;
+  const beforeRetry = s.calls.length;
+  failed.delete("vue");
+  await s.tick(4999);
+  assert.equal(s.calls.length, beforeRetry);
+  await s.tick(1);
+  assert.deepEqual(s.elements["missing-resources"].children.map(i => i.textContent), ["马原题库"]);
+  await s.elements["copy-resources"].onclick();
+  assert.equal(s.clipboard, "马原题库");
+  assert.equal(s.calls.filter(c => c.key === "maogai").length, 1);
+  assert.equal(s.mounts, 0);
+  failed.clear();
+  s.window.dispatchEvent(new Event("online"));
+  await settle();
+  assert.equal(s.elements["startup-failure"].hidden, true);
+  assert.equal(s.elements.app.hidden, false);
+  assert.equal(s.mounts, 1);
+  const recovered = s.calls.length;
+  await s.tick(310_000);
+  s.window.dispatchEvent(new Event("online"));
+  await settle();
+  assert.equal(s.calls.length, recovered);
+  assert.equal(s.mounts, 1);
+});
+
+test("a three minute timeout starts a separate five minute retry window with a hard cutoff", async () => {
+  let finish;
+  const slow = new Promise(resolve => { finish = resolve; });
+  const s = fixture(key => key === "vue" ? slow : undefined);
+  await s.tick(180_000);
+  await s.ready;
+  const vue = () => s.calls.filter(c => c.key === "vue");
+  assert.ok(vue().every(c => c.signal.aborted));
+  await s.tick(299_999);
+  assert.equal(s.mounts, 0);
+  assert.ok(vue().some(c => c.at > 300_000 && !c.signal.aborted));
+  assert.equal(vue().filter(c => c.url.includes("example.org")).length, 3);
+  await s.tick(1);
+  assert.ok(vue().every(c => c.signal.aborted));
+  const count = s.calls.length;
+  finish();
+  s.window.dispatchEvent(new Event("online"));
+  await s.tick(600_000);
+  assert.equal(s.calls.length, count);
+  assert.equal(s.mounts, 0);
+  assert.equal(s.executed.includes("vue"), false);
+  assert.equal(s.elements["startup-failure"].hidden, false);
+  s.elements["retry-startup"].onclick();
+  assert.equal(s.reloads, 1);
+});
+
+test("early errors start the five minutes immediately and cannot extend the deadline", async () => {
+  const s = fixture(key => { if (key === "mayuan") throw Error("offline"); });
+  await s.ready;
+  await s.tick(300_000);
+  const count = s.calls.length;
+  assert.equal(s.calls.at(-1).at, 295_000);
+  s.window.dispatchEvent(new Event("online"));
+  await s.tick(600_000);
+  assert.equal(s.calls.length, count);
+  assert.equal(s.mounts, 0);
 });
 
 test("inaccessible browser storage falls back to current-page memory", async () => {
