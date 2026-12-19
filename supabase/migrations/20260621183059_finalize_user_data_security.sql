@@ -23,12 +23,18 @@ revoke all privileges on table public.public_notes
 revoke all privileges on table public.note_likes
   from anon, authenticated;
 
-revoke execute on function public.delete_user()
-  from public, anon, authenticated;
-revoke execute on function public.toggle_note_like(uuid)
-  from public, anon, authenticated;
-
-alter function public.delete_user() set search_path = '';
-alter function public.toggle_note_like(uuid) set search_path = '';
+-- Fresh databases never exposed these legacy functions.
+do $legacy$
+begin
+  if to_regprocedure('public.delete_user()') is not null then
+    revoke execute on function public.delete_user() from public, anon, authenticated;
+    alter function public.delete_user() set search_path = '';
+  end if;
+  if to_regprocedure('public.toggle_note_like(uuid)') is not null then
+    revoke execute on function public.toggle_note_like(uuid) from public, anon, authenticated;
+    alter function public.toggle_note_like(uuid) set search_path = '';
+  end if;
+end
+$legacy$;
 
 notify pgrst, 'reload schema';

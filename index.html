@@ -836,7 +836,7 @@
           <span class="nav-export-label">导出错题</span>
         </button>
         <button @click="toggleDarkMode" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-          title="切换深色模式">
+          title="切换深色模式" :aria-pressed="isDark">
           <span v-if="isDark">🌙</span>
           <span v-else>☀️</span>
         </button>
@@ -849,7 +849,26 @@
               clip-rule="evenodd"></path>
           </svg>
         </a>
-        <button @click="showUpdateLogs = true"
+        <div v-if="status === 'setup'" class="home-tools"
+          @keydown.esc.stop="homeTools = false; $refs.moreTrigger.focus()"
+          @focusout="$event.relatedTarget && !$event.currentTarget.contains($event.relatedTarget) && (homeTools = false)">
+          <button ref="moreTrigger" class="more-trigger" aria-label="更多" title="更多"
+            aria-controls="home-tools-list" :aria-expanded="homeTools" @click="homeTools = !homeTools">
+            <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/>
+            </svg>
+          </button>
+          <div v-if="homeTools" class="fixed inset-0 z-40" @click="homeTools = false"></div>
+          <div v-show="homeTools" id="home-tools-list" @click="homeTools = false">
+            <button @click="resetFilters">重置筛选</button>
+            <button v-if="homeTools && replacementHidden()" @click="restoreReminder">恢复新练习提醒</button>
+            <button @click="startGuide">使用指南</button>
+            <button @click="showIntro">使用说明</button>
+            <button @click="showUpdateLogs = true">更新记录</button>
+            <a href="privacy.html" target="_blank" rel="noopener">隐私与免责声明</a>
+          </div>
+        </div>
+        <button v-else @click="showUpdateLogs = true"
           class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-500 dark:text-slate-400 flex items-center justify-center relative"
           title="更新记录">
           <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -1167,19 +1186,23 @@
     </div>
 
     <!-- 1. 设置页面 (Setup Page - Redesigned) -->
-    <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning">
+    <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning" class="study-home">
       <!-- 科目切换 Tab -->
-      <div class="flex justify-center mb-6">
+      <div class="flex justify-center mb-6 subject-tabs">
         <div class="bg-slate-200/50 dark:bg-surface-800 p-1 rounded-2xl flex shadow-inner overflow-x-auto w-full sm:w-auto custom-scrollbar">
-          <button @click="loadSubjectData('maogai')"
+          <button :aria-pressed="currentSubject === 'maogai'" @click="chooseSubject('maogai')" :disabled="bankState.maogai === 'loading'"
             :class="currentSubject === 'maogai' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
             class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
-            毛概
+            毛概{{ bankState.maogai === 'failed' ? ' · 重试' : bankState.maogai === 'loading' ? ' · 加载中' : '' }}
+            <span v-if="bankState.maogai === 'ready' && sessionViews.maogai?.snapshot && currentSubject !== 'maogai'"
+              aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
-          <button @click="loadSubjectData('mayuan')"
+          <button :aria-pressed="currentSubject === 'mayuan'" @click="chooseSubject('mayuan')" :disabled="bankState.mayuan === 'loading'"
             :class="currentSubject === 'mayuan' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
             class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
-            马原
+            马原{{ bankState.mayuan === 'failed' ? ' · 重试' : bankState.mayuan === 'loading' ? ' · 加载中' : '' }}
+            <span v-if="bankState.mayuan === 'ready' && sessionViews.mayuan?.snapshot && currentSubject !== 'mayuan'"
+              aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
         </div>
       </div>
@@ -1199,8 +1222,9 @@
               全选/反选
             </button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5">
+          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5" :class="{ 'long-chapters': currentSubject === 'mayuan' }">
             <button v-for="chap in config.chapters" :key="chap" @click="toggleSelection(selectedChapters, chap)"
+              :aria-pressed="selectedChapters.includes(chap)" :title="chap"
               :class="selectedChapters.includes(chap)
                 ? 'bg-brand-50 dark:bg-brand-900/15 border-brand-500 dark:border-brand-500/60 text-brand-700 dark:text-brand-300'
                 : 'bg-transparent border-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/40'"
@@ -1227,7 +1251,7 @@
             <span class="text-brand-500 font-extrabold">2.</span> 选择题型
           </h3>
           <div class="grid grid-cols-3 sm:grid-cols-2 gap-2 sm:gap-2.5">
-            <button v-for="t in config.types" :key="t" @click="toggleSelection(selectedTypes, t)" :class="selectedTypes.includes(t)
+            <button v-for="t in config.types" :key="t" :aria-pressed="selectedTypes.includes(t)" @click="toggleSelection(selectedTypes, t)" :class="selectedTypes.includes(t)
                 ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
                 : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
               class="icon-card flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 rounded-2xl border-[1.5px] transition-all duration-200 cursor-pointer group">
@@ -1255,7 +1279,7 @@
             <label
               v-for="m in [{val:'sequence', label:'顺序练习', icon:'📋'}, {val:'random', label:'随机抽题', icon:'🔀'}]"
               :key="m.val" class="cursor-pointer block m-0">
-              <input type="radio" v-model="mode" :value="m.val" class="hidden" />
+              <input type="radio" v-model="mode" :value="m.val" class="sr-only peer" />
               <div :class="mode === m.val
                   ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
                   : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
@@ -1277,7 +1301,9 @@
           <!-- 模式额外输入 -->
           <div v-if="mode === 'random'" class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
             <span>抽取数量:</span>
-            <input type="number" v-model.number="randomCount"
+            <input type="number" min="1" step="1" required v-model.number="randomCount" aria-label="抽取数量"
+              :aria-invalid="!Number.isSafeInteger(randomCount) || randomCount < 1"
+              @input="dismissCountWarning"
               class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1 w-20 text-center outline-none focus:border-brand-500 transition" />
           </div>
         </div>
@@ -1329,43 +1355,286 @@
         </div>
       </div>
 
-      <!-- CTA 按钮：分体式设计 (3:1) -->
-      <div
-        class="flex rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(14,146,104,0.3)] transition-all duration-300 hover:shadow-[0_12px_40px_rgba(14,146,104,0.45)] hover:-translate-y-0.5 mt-4 sm:mt-5">
-        <!-- 左侧：常规刷题 (占比 3) -->
-        <button id="guide-start" @click="startQuiz(false)"
-          :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
-          class="flex-[3] bg-gradient-to-r from-[#0e9268] to-[#1ab47f] text-white font-extrabold py-4 text-lg flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all">
-          <svg v-if="isStartingQuiz" class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg"
-            fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-            </path>
+      <section class="practice-panel" aria-label="练习操作">
+        <button id="guide-start" class="practice-primary" @click="startQuiz(false)"
+          :disabled="!selectedChapters.length || !selectedTypes.length || isStartingQuiz">
+          <svg v-if="isStartingQuiz" aria-hidden="true" class="animate-spin" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <circle opacity=".25" cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 9 9"/>
+          </svg>
+          <svg v-else aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="currentColor">
+            <path fill-rule="evenodd" d="M23 12A11 11 0 1 1 1 12a11 11 0 1 1 22 0ZM9.5 7.9v8.2a.8.8 0 0 0 1.2.7l6.1-4.1a.84.84 0 0 0 0-1.4l-6.1-4.1a.8.8 0 0 0-1.2.7Z"/>
           </svg>
           {{ isStartingQuiz ? '正在拉取数据...' : '开始刷题' }}
         </button>
-
-        <!-- 中间分隔线 -->
-        <div class="w-px bg-white/30 self-stretch z-10 relative"></div>
-
-        <!-- 右侧：开始背题 (占比 1) -->
-        <button @click="startQuiz(true)"
-          :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
-          class="flex-[1] bg-gradient-to-r from-cyan-700 to-teal-700 text-white font-extrabold py-4 text-sm sm:text-lg flex justify-center items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all"
+        <button class="practice-primary memorize" @click="startQuiz(true)"
+          :disabled="!selectedChapters.length || !selectedTypes.length || isStartingQuiz"
           title="背题模式：直接显示答案与解析，不计对错">
-          <span class="tracking-widest">开始背题</span>
+          <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
+            <path d="M12 6Q7 3 2 4.5v14Q7 17 12 20q5-3 10-1.5v-14Q17 3 12 6v14"/><path d="M16 4v7l1.5-1.2L19 11V4" fill="currentColor" stroke="none"/>
+          </svg>
+          开始背题
         </button>
-      </div>
-      <!-- 选择摘要 -->
-      <p class="text-center text-xs text-slate-400 dark:text-slate-500 mt-3 leading-relaxed">
-        已选择: {{ selectedChapters.length }}章节 · {{ selectedTypes.length }}题型 · {{ modeLabels[mode] || mode }} · {{ selectedQuestionTagSummary }}
-      </p>
+        <button class="study-detail" @click="openChapters" aria-haspopup="dialog" :aria-expanded="progressOpen">
+          <span class="action-symbol" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 20h18M5 16v-4m6 4V9m6 7v-6"/><path d="M3 8l7-4 5 2 6-4"/>
+            </svg>
+          </span>
+          学习进度
+          <i v-if="studyState.failed || studyState.temporary" class="action-alert" aria-label="学习记录异常"></i>
+        </button>
+        <button class="resume-button" @click="openResume" aria-haspopup="dialog" :aria-expanded="resumeOpen"
+          :disabled="isStartingQuiz || (!canResume && !sessionExpired && !sessionView.conflict && !currentUser)"
+          :title="!canResume && !sessionExpired && !sessionView.conflict && !currentUser ? '本科目暂无未完成的练习' : undefined">
+          <span class="action-symbol" aria-hidden="true">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
+            </svg>
+          </span>
+          继续上次练习
+          <i v-if="sessionView.conflict || sessionExpired" class="action-alert" aria-label="续练记录需要处理"></i>
+        </button>
+      </section>
+
+      <dialog ref="resumeDialog" class="resume-dialog" aria-labelledby="resume-title"
+        @click.self="closeResume" @close="resumeOpen = false">
+        <div v-if="resumeOpen" class="resume-body">
+          <header>
+            <h2 id="resume-title">继续上次练习</h2>
+            <button @click="closeResume" aria-label="关闭续练详情" autofocus>
+              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2">
+                <path d="m6 6 12 12M6 18 18 6"/>
+              </svg>
+            </button>
+          </header>
+          <template v-if="sessionView.conflict">
+            <p class="resume-notice">两台设备的练习不同，请选择要保留的记录。</p>
+            <div v-for="(record, i) in [sessionView, sessionView.conflict]" :key="i" class="resume-choice">
+              <strong>{{ i ? '云端' : '本机' }}</strong> · {{ sessionTime(record.updatedAt) }}
+              <p>{{ record.invalid ? '题库版本不匹配' : sessionSummary(record.snapshot) }}</p>
+              <button @click="resolveSession(i === 0)">{{ i ? '采用云端记录' : '保留本机记录' }}</button>
+            </div>
+          </template>
+          <template v-else>
+            <template v-if="resumeDetails">
+              <div class="resume-time">
+                <svg width="16" height="16" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                  <circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>
+                </svg>
+                上次练习于 {{ sessionTime(sessionView.updatedAt) }}
+              </div>
+              <section class="resume-card" aria-label="续练位置" aria-live="polite">
+                <div class="resume-card-head">
+                  <div>
+                    <strong>{{ currentSubject === 'maogai' ? '毛概' : '马原' }} · {{ resumeDetails.mode }}</strong>
+                    <h3>从第 <b>{{ resumeDetails.position }}</b> 题继续</h3>
+                  </div>
+                  <svg aria-hidden="true" width="106" height="82" viewBox="0 0 116 90" fill="none">
+                    <ellipse cx="58" cy="80" rx="47" ry="6" fill="#05785c" opacity=".13"/>
+                    <g transform="rotate(-6 56 59)">
+                      <path d="M17 57h72v22H17a11 11 0 0 1 0-22" fill="#0c796c"/>
+                      <path d="M20 61h67q-4 7 0 14H20a7 7 0 0 1 0-14" fill="#effbf6"/>
+                      <path d="M26 69h56" stroke="#b6d4c9" stroke-width="2"/>
+                    </g>
+                    <path d="M102 39H29v21h73a10.5 10.5 0 0 0 0-21" fill="#41b896"/>
+                    <path d="M98 43H31q4 6.5 0 13h67a6.5 6.5 0 1 0 0-13" fill="#fffef6"/>
+                    <path d="M41 50h51" stroke="#c7e0d6" stroke-width="2"/>
+                    <g transform="rotate(7 55 31)">
+                      <path d="M23 15h72v24H23a12 12 0 0 1 0-24" fill="#0c9480"/>
+                      <path d="M25 19h68q-5 8 0 16H25a8 8 0 0 1 0-16" fill="#fffef5"/>
+                      <path d="M29 27h58" stroke="#c7e0d6" stroke-width="2"/>
+                      <path d="M56 25h14v26l-7-5-7 5z" fill="#ffba54"/>
+                    </g>
+                    <path d="M102 4q0 8-7 8 7 0 7 8 0-8 7-8-7 0-7-8M8 31q0 6-5 6 5 0 5 6 0-6 5-6-5 0-5-6" fill="#e9a237"/>
+                  </svg>
+                </div>
+                <div class="resume-count">
+                  <span>{{ resumeDetails.countLabel }} <strong>{{ resumeDetails.done }}</strong> / {{ resumeDetails.total }} 题</span>
+                  <span>剩余 {{ resumeDetails.total - resumeDetails.done }} 题</span>
+                </div>
+                <progress :value="resumeDetails.done" :max="resumeDetails.total" aria-label="本轮完成进度"></progress>
+              </section>
+              <div class="resume-question">
+                <strong>{{ resumeDetails.question.chapter }}</strong>
+                <span>{{ resumeDetails.question.type }}</span>
+                <p v-if="resumeDetails.prompt">{{ resumeDetails.prompt }}</p>
+              </div>
+            </template>
+            <p v-else-if="sessionExpired || sessionView.snapshot" role="alert" class="resume-notice">这份记录与当前题库不匹配，请重新开始练习。</p>
+            <p v-else role="status" class="resume-notice">{{ sessionView.status === 'syncing' ? '正在检查续练记录…' : '本科目暂无未完成的练习。' }}</p>
+            <div v-if="currentUser || sessionView.temporary" class="resume-sync">
+              <span role="status">{{ sessionMessage }}</span>
+              <button v-if="currentUser" @click="refreshSession" :disabled="sessionView.status === 'syncing'">
+                {{ sessionView.status === 'offline' ? '重试续练同步' : sessionView.snapshot ? '刷新记录' : '检查其他设备的练习' }}
+              </button>
+            </div>
+            <div v-if="sessionView.snapshot || sessionExpired" class="resume-controls">
+              <button class="resume-discard" @click="discardSession" :disabled="isStartingQuiz">放弃本轮</button>
+              <button v-if="resumeDetails" class="resume-go" @click="resumeQuiz" :disabled="isStartingQuiz || sessionView.status === 'syncing'">
+                继续练习
+                <svg width="19" height="19" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
+                  <path d="M4 12h16m-6-6 6 6-6 6"/>
+                </svg>
+              </button>
+            </div>
+          </template>
+        </div>
+      </dialog>
+
+      <dialog ref="chapterDialog" aria-labelledby="chapters-heading" class="study-dialog"
+        @click.self="chapterDialog.close()" @close="progressOpen = false">
+        <div v-if="progressOpen" class="analysis-body">
+          <header>
+            <h2 id="chapters-heading">学习进度</h2>
+            <span>{{ currentSubject === 'mayuan' ? '马原' : '毛概' }}</span>
+            <button @click="chapterDialog.close()" aria-label="关闭学习进度" autofocus>
+              <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg>
+            </button>
+          </header>
+          <div class="analysis-content">
+            <p v-if="studyState.failed || studyState.temporary" class="study-warning" role="status">
+              {{ studyState.temporary ? '本机空间不足，记录可能只在本页保留。' : '学习进度暂未同步，联网后会自动重试。' }}
+              <button v-if="studyState.failed" @click="refreshStudy" class="underline">重试</button>
+            </p>
+            <section class="study-overview" aria-label="科目概览">
+              <div class="study-meter">
+                <div class="study-dial" :style="{ '--done': study.total.percent + '%' }">
+                  <strong>{{ study.total.percent }}<small>%</small></strong>
+                </div>
+                <div><span>已完成</span><b>{{ study.total.done }} <small>/ {{ study.total.total }} 题</small></b></div>
+              </div>
+              <div class="study-figures">
+                <div><span>正确率</span><b>{{ study.total.accuracy === null ? '—' : study.total.accuracy + '%' }}</b></div>
+                <button @click="practiceChapter(null, 'wrong')" :disabled="!study.total.wrong || isStartingQuiz" title="练习所有待巩固的题目">
+                  <span>待巩固</span><b>{{ study.total.wrong }}</b>
+                </button>
+                <button @click="practiceChapter(null, 'new')" :disabled="study.total.total === study.total.done || isStartingQuiz" title="练习所有未做题">
+                  <span>未做</span><b>{{ study.total.total - study.total.done }}</b>
+                </button>
+              </div>
+            </section>
+
+            <section aria-label="章节对比" class="study-comparison">
+              <div class="chart-heading">
+                <h3>章节对比</h3>
+                <div v-if="study.total.done" class="chart-legend" aria-hidden="true">
+                  <span><i></i>错题率</span><span><i></i>完成率</span>
+                </div>
+              </div>
+              <template v-if="study.total.done">
+                <div class="chart-plot" role="group" aria-label="各章错题率折线和完成率柱形图，可点选章节或用左右方向键切换">
+                  <div v-for="tick in [0, 25, 50, 75, 100]" :key="tick" class="chart-guide" :style="{bottom: tick + '%'}" aria-hidden="true">
+                    <span>{{ tick }}%</span>
+                  </div>
+                  <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" class="chart-line">
+                    <path :d="chapterChart.line" fill="none" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <button v-for="(point, i) in chapterChart.points" :key="point.name" class="chart-column"
+                    :aria-pressed="chartSelection.name === point.name"
+                    :tabindex="chartSelection.name === point.name ? 0 : -1"
+                    :aria-label="point.name + '，完成率 ' + point.percent + '%，' + (point.rate === null ? '尚未作答' : '错题率 ' + point.rate + '%')"
+                    @click="focusChapter = point.name"
+                    @keydown.left.prevent="moveChapter($event, i - 1)" @keydown.right.prevent="moveChapter($event, i + 1)">
+                    <span class="chart-bar" :style="{height: point.percent + '%'}"></span>
+                    <span v-if="point.rate !== null" class="chart-dot" :style="{bottom: point.rate + '%'}">
+                      <small>{{ point.rate }}%</small>
+                    </span>
+                    <span class="chart-label"><span class="sm:hidden">{{ point.label }}</span><span class="hidden sm:inline">{{ point.name.split(' ')[0] }}</span></span>
+                  </button>
+                </div>
+                <div class="chart-insight" aria-live="polite">
+                  <div>
+                    <strong>{{ chartSelection.name }}</strong>
+                    <span v-if="chartSelection.wrong && chartSelection.wrong === chapterChart.focus.wrong">待巩固最多</span>
+                  </div>
+                  <div class="chart-readout">
+                    <span>错题率 <b>{{ chartSelection.rate === null ? '—' : chartSelection.rate + '%' }}</b></span>
+                    <span>答错 {{ chartSelection.wrong }} / 已做 {{ chartSelection.done }}</span>
+                    <span>完成率 {{ chartSelection.percent }}%</span>
+                  </div>
+                  <button v-if="chartSelection.wrong" @click="practiceChapter(chartSelection.name, 'wrong')">重练错题 {{ chartSelection.wrong }} 道</button>
+                  <button v-else-if="chartSelection.done < chartSelection.total" @click="practiceChapter(chartSelection.name, 'new')">练本章未做题</button>
+                  <button v-else @click="practiceChapter(chartSelection.name, 'all')">再练本章</button>
+                </div>
+                <p class="chart-note">点选章节查看详情。错题率按答错题数除以已做题数计算，每题只计最近一次判分。</p>
+              </template>
+              <div v-else class="chart-empty">
+                <svg aria-hidden="true" viewBox="0 0 64 46" width="64" height="46" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <path opacity=".22" stroke-width="8" d="M9 40V31M24 40V19M40 40V25M55 40V12"/>
+                  <path d="m6 22 16-12 17 7L56 3m-9 0h9v9"/>
+                </svg>
+                <strong>还没有判分记录</strong>
+                <p>完成答题或主观题自评后，这里会显示各章错题率和完成率。</p>
+              </div>
+            </section>
+
+            <div class="chart-heading"><h3>章节明细</h3><span>共 {{ chapterChart.points.length }} 章</span></div>
+            <div class="study-chapters">
+              <div v-for="row in chapterChart.points" :key="row.name" class="chapter-line">
+                <div class="chapter-summary">
+                  <div><h4>{{ row.name }}</h4><span>已做 {{ row.done }} / {{ row.total }}</span></div>
+                  <div class="chapter-bar"><i :style="{ width: row.percent + '%' }"></i></div>
+                </div>
+                <div class="chapter-rates">
+                  <span>错题率 {{ row.rate === null ? '—' : row.rate + '%' }}</span>
+                  <span>正确率 {{ row.accuracy === null ? '—' : row.accuracy + '%' }}</span>
+                </div>
+                <div class="chapter-actions">
+                  <button :disabled="!row.wrong" @click="practiceChapter(row.name, 'wrong')">待巩固 {{ row.wrong }}</button>
+                  <button :disabled="row.done === row.total" @click="practiceChapter(row.name, 'new')">未做 {{ row.total - row.done }}</button>
+                  <button @click="practiceChapter(row.name, 'all')">练本章</button>
+                </div>
+              </div>
+            </div>
+            <p class="chart-note">背题、未自评的主观题和旧版作答不计入学习进度。</p>
+          </div>
+        </div>
+      </dialog>
 
     </div>
 
+    <dialog v-cloak v-if="pendingRound" ref="replaceDialog" class="resume-dialog replace-dialog"
+      aria-labelledby="replace-title" aria-describedby="replace-position replace-effects"
+      @cancel.prevent="cancelReplacement" @click.self="cancelReplacement">
+      <div class="resume-body">
+        <header>
+          <span class="replace-symbol" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="7" y="3" width="14" height="15" rx="3"/>
+              <path d="M3 7v11a3 3 0 0 0 3 3h10M11 10.5h6M14 7.5v6"/>
+            </svg>
+          </span>
+          <div>
+            <h2 id="replace-title">开始新练习？</h2>
+            <p id="replace-position">{{ currentSubject === 'maogai' ? '毛概' : '马原' }} ·
+              <template v-if="pendingRound.position">上次练到第 {{ pendingRound.position }} / {{ pendingRound.total }} 题</template>
+              <template v-else>有一轮未完成的练习</template>
+            </p>
+          </div>
+          <button @click="cancelReplacement" aria-label="关闭新练习提醒">
+            <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="m6 6 12 12M6 18 18 6"/>
+            </svg>
+          </button>
+        </header>
+        <p id="replace-effects">“继续上次练习”的记录会被替换，<span>您的错题、标记和私人笔记不会被影响。</span></p>
+        <label class="replace-option">
+          <input type="checkbox" v-model="hideReminder">
+          不再显示此提示
+        </label>
+        <div class="replace-actions">
+          <button autofocus @click="cancelReplacement">取消</button>
+          <button class="resume-go" @click="confirmReplacement">开始新练习</button>
+        </div>
+      </div>
+    </dialog>
+
     <!-- 2. 刷题页面 (Quiz Page) -->
     <div v-cloak v-if="status === 'quiz'" class="relative quiz-page-shell max-w-3xl mx-auto" :inert="isAuthTransitioning">
+      <div class="text-xs text-center text-slate-500 dark:text-slate-400 mb-2">
+        <span role="status">{{ sessionMessage }}</span>
+        <button v-if="sessionView.status === 'offline'" @click="refreshSession" class="ml-2 underline">重试续练同步</button>
+      </div>
       <!-- 顶部栏：进度与退出 -->
       <div class="flex justify-between items-center mb-4">
         <button @click="goToSetup"
@@ -1388,44 +1657,53 @@
               v-if="stats.wrong > 0">✗ {{ stats.wrong }}</span>
           </div>
         </div>
-        <button @click="showAnswerSheet = true"
+        <button @click="openAnswerSheet" @keydown.enter.stop aria-haspopup="dialog"
           class="border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-bold px-4 py-2 rounded-xl shadow-sm transition focus:outline-none focus:ring-2 focus:ring-brand-500">
           答题卡
         </button>
       </div>
 
-      <div v-cloak v-if="showAnswerSheet"
-        class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[200] p-4 fade-enter-active">
-        <div
-          class="bg-white dark:bg-surface-800 rounded-3xl shadow-2xl p-6 sm:p-8 max-w-lg w-full max-h-[85vh] overflow-y-auto custom-scrollbar border border-slate-200/60 dark:border-slate-700/40">
-          <div class="flex items-start justify-between gap-4 mb-5">
-            <div>
-              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 dark:text-slate-100">答题卡</h2>
-              <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-                已做 {{ answerSheetSummary.answered }} / {{ answerSheetSummary.total }}，未做 {{ answerSheetSummary.unanswered }}
-              </p>
-            </div>
-            <button @click="showAnswerSheet = false"
-              class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 text-2xl leading-none transition"
-              aria-label="关闭答题卡">×</button>
+      <dialog v-cloak v-if="showAnswerSheet" ref="sheetDialog" aria-labelledby="sheet-title"
+        @cancel.prevent="closeAnswerSheet"
+        class="m-auto bg-white dark:bg-surface-800 text-slate-700 dark:text-slate-200 rounded-3xl shadow-2xl p-4 sm:p-6 max-w-lg w-[92vw] max-h-[90vh] overflow-y-auto custom-scrollbar backdrop:bg-black/50">
+        <div class="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 id="sheet-title" class="text-xl font-extrabold">答题卡</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+              {{ isMemorizeMode ? '已看' : '已做' }} {{ answerSheetSummary.answered }} / {{ answerSheetSummary.total }}，
+              {{ isMemorizeMode ? '未看' : '未做' }} {{ answerSheetSummary.unanswered }}
+            </p>
           </div>
-
-          <div class="flex flex-wrap items-center gap-3 mb-5 text-xs font-bold text-slate-500 dark:text-slate-400">
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-brand-500"></span>当前</span>
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-500"></span>已做</span>
-            <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-slate-300 dark:bg-slate-600"></span>未做</span>
-          </div>
-
-          <div class="grid grid-cols-3 sm:grid-cols-3 md:grid-cols-4 gap-2">
-            <button v-for="(question, index) in queue" :key="question.id || index"
-              @click="goToQuestion(index)"
-              :class="answerSheetButtonClass(question, index)"
-              class="h-10 rounded-xl border text-sm font-extrabold transition focus:outline-none focus:ring-2 focus:ring-brand-500">
-              {{ index + 1 }}
-            </button>
-          </div>
+          <button @click="closeAnswerSheet" class="p-2 text-2xl leading-none" aria-label="关闭答题卡">×</button>
         </div>
-      </div>
+        <form @submit.prevent="goToQuestion(sheetNumber - 1)" class="flex flex-wrap items-center gap-2 text-sm mb-4">
+          <input type="number" min="1" :max="queue.length" required v-model.number="sheetNumber"
+            aria-label="跳转题号" placeholder="题号" class="w-20 rounded-lg border dark:border-slate-600 bg-transparent p-2">
+          <button class="rounded-lg bg-brand-700 text-white font-bold px-3 py-2">跳转</button>
+          <button type="button" @click="jumpUnanswered" :disabled="!answerSheetSummary.unanswered"
+            class="ml-auto font-bold text-brand-700 dark:text-brand-300 disabled:opacity-50 py-2">
+            {{ isMemorizeMode ? '下一道未看' : '下一道未答' }}
+          </button>
+        </form>
+        <div class="flex flex-wrap items-center gap-3 mb-3 text-xs font-bold">
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-brand-600"></span>当前</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-emerald-200"></span>{{ isMemorizeMode ? '已看' : '已做' }}</span>
+          <span class="inline-flex items-center gap-1"><span class="w-3 h-3 rounded-full bg-slate-300"></span>{{ isMemorizeMode ? '未看' : '未做' }}</span>
+        </div>
+        <div class="grid grid-cols-5 sm:grid-cols-6 gap-2">
+          <button v-for="{ question, index } in sheetQuestions" :key="question.id"
+            @click="goToQuestion(index)" :aria-current="index === currentIndex ? 'step' : undefined"
+            :aria-label="sheetLabel(question, index)" :class="answerSheetButtonClass(question, index)"
+            class="h-10 rounded-xl border text-sm font-extrabold transition focus:ring-2 focus:ring-brand-500">
+            {{ index + 1 }}
+          </button>
+        </div>
+        <div v-if="sheetPages > 1" class="flex justify-between items-center text-sm mt-3">
+          <button @click="sheetPage--" :disabled="!sheetPage" class="py-2 font-bold disabled:opacity-40">上一页</button>
+          <span aria-live="polite">第 {{ sheetPage + 1 }} / {{ sheetPages }} 页</span>
+          <button @click="sheetPage++" :disabled="sheetPage + 1 >= sheetPages" class="py-2 font-bold disabled:opacity-40">下一页</button>
+        </div>
+      </dialog>
 
       <!-- 题目卡片 -->
       <div class="min-h-[400px] flex flex-col">
@@ -1452,25 +1730,25 @@
               </span>
             </div>
 
-            <div class="flex items-center gap-1.5">
-              <div
+            <div class="flex items-center gap-1.5" @keydown.enter.stop>
+              <button :aria-expanded="showErrorCount"
                 class="cursor-pointer select-none whitespace-nowrap mr-1 bg-rose-50 hover:bg-rose-100 dark:bg-rose-900/20 dark:hover:bg-rose-900/40 text-rose-600 dark:text-rose-400 border border-rose-100 dark:border-rose-800/50 text-xs px-2 py-1 rounded-md transition-colors"
                 @click="showErrorCount = !showErrorCount">
                 <span v-if="!showErrorCount" class="font-medium opacity-80">查看错误次数</span>
                 <span v-else class="font-bold">错: {{ currentQuestion.error_count || 0 }}</span>
-              </div>
+              </button>
               <button @click="toggleTag('tag_star')" :class="tagButtonClass(currentQuestion.tag_star, 'star')"
-                title="星标"
-                class="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center transition focus:outline-none">
+                title="星标" aria-label="星标" :aria-pressed="!!currentQuestion.tag_star"
+                class="w-8 h-8 rounded-full border flex items-center justify-center transition focus-visible:ring-2 focus-visible:ring-brand-500">
                 <span class="text-sm">⭐</span>
               </button>
-              <button @click="toggleTag('tag_key')" :class="tagButtonClass(currentQuestion.tag_key, 'key')" title="重点"
-                class="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center transition focus:outline-none">
+              <button @click="toggleTag('tag_key')" :class="tagButtonClass(currentQuestion.tag_key, 'key')" title="重点" aria-label="重点" :aria-pressed="!!currentQuestion.tag_key"
+                class="w-8 h-8 rounded-full border flex items-center justify-center transition focus-visible:ring-2 focus-visible:ring-brand-500">
                 <span class="text-sm">📌</span>
               </button>
               <button @click="toggleTag('tag_hard')" :class="tagButtonClass(currentQuestion.tag_hard, 'hard')"
-                title="难记"
-                class="w-7 h-7 sm:w-8 sm:h-8 rounded-full border flex items-center justify-center transition focus:outline-none">
+                title="难记" aria-label="难记" :aria-pressed="!!currentQuestion.tag_hard"
+                class="w-8 h-8 rounded-full border flex items-center justify-center transition focus-visible:ring-2 focus-visible:ring-brand-500">
                 <span class="text-sm">🧠</span>
               </button>
             </div>
@@ -1540,6 +1818,7 @@
               <button v-for="opt in ['A','B','C','D','E','F']" :key="opt"
                 v-show="currentQuestion.options ? currentQuestion.options[opt] : (opt !== 'E' && opt !== 'F' || (opt === 'E' && hasOptionE) || (opt === 'F' && hasOptionF))"
                 @click="selectOption(opt)" :class="getOptionClass(opt)"
+                :data-answer-option="opt" :aria-pressed="userSelection.includes(opt)"
                 class="flex items-start text-left p-3 sm:p-4 border-2 rounded-xl transition-all duration-200 text-base sm:text-lg relative overflow-hidden group w-full">
 
                 <div
@@ -1564,6 +1843,7 @@
 
             <div v-if="isJudgment" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button v-for="opt in ['正确', '错误']" :key="opt" @click="selectOption(opt)" :class="getOptionClass(opt)"
+                :data-answer-option="opt" :aria-pressed="userSelection.includes(opt)"
                 class="py-3 sm:py-4 border-2 rounded-xl font-bold transition-all duration-200 text-lg sm:text-xl relative flex items-center overflow-hidden group">
                 <div class="w-full text-center">{{ opt }}</div>
                 <div v-if="userSelection.includes(opt)"
@@ -1573,15 +1853,16 @@
             </div>
 
             <div v-if="!hasSubmitted" class="text-right mt-3">
-              <span @click="giveUpAndShowAnswer"
+              <button @click="giveUpAndShowAnswer" @keydown.enter.stop
                 class="text-sm font-medium text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 cursor-pointer inline-flex items-center gap-1 transition-colors">
                 😵 不会，直接看解析 &raquo;
-              </span>
+              </button>
             </div>
           </div>
 
           <!-- B. 主观题输入区 (简答/论述) -->
           <div v-else-if="!isMemorizeMode">
+            <p class="mb-2 text-xs text-slate-500 dark:text-slate-400">主观题原文只在本机保存，跨设备续练会保留自评结果。</p>
             <textarea ref="textarea" v-model="userInputText" placeholder="在此输入你的答案（非必填，主要用于自测记忆）..." @input="autoResize" data-swipe-ignore
               class="w-full p-4 border dark:border-slate-600 rounded-xl bg-slate-50 dark:bg-slate-700/50 dark:text-white focus:ring-2 focus:ring-blue-400 focus:outline-none outline-none resize-none overflow-hidden min-h-[120px] transition-colors leading-relaxed"></textarea>
           </div>
@@ -1603,12 +1884,12 @@
         </div>
 
         <!-- 📝 笔记功能区域 -->
-        <div class="mt-6 border-t border-slate-100 dark:border-slate-700/50 pt-5">
-          <div @click="toggleNoteArea"
+        <div @keydown.enter.stop class="mt-6 border-t border-slate-100 dark:border-slate-700/50 pt-5">
+          <button @click="toggleNoteArea" :aria-expanded="showNote"
             class="cursor-pointer text-indigo-500 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 text-sm flex items-center gap-1 select-none font-bold">
             <span class="transition-transform duration-200" :class="showNote ? 'rotate-90' : ''">▶</span>
             <span>📝 笔记与解题广场</span>
-          </div>
+          </button>
 
           <div v-if="showNote" data-swipe-ignore class="mt-4 fade-enter-active">
             <!-- 选项卡 -->
@@ -1773,7 +2054,7 @@
 
       <template v-if="!isMemorizeMode">
         <!-- 统计卡片 -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-800/50">
             <div class="text-blue-500 dark:text-blue-400 text-sm font-bold uppercase">总题数</div>
             <div class="text-4xl font-bold text-blue-700 dark:text-blue-300 mt-2">{{ queue.length }}</div>
@@ -1795,8 +2076,8 @@
         <!-- 正确率条 -->
         <div class="mb-8">
           <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300 mb-1">
-            <span>正确率</span>
-            <span class="font-bold">{{ accuracy }}%</span>
+            <span>已答 {{ stats.correct + stats.wrong }} 题的正确率</span>
+            <span class="font-bold">{{ stats.correct + stats.wrong ? accuracy + '%' : '—' }}</span>
           </div>
           <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
             <div class="h-full bg-green-500 dark:bg-green-400" :style="{ width: accuracy + '%' }"></div>
@@ -1809,18 +2090,22 @@
           <div
             class="bg-indigo-50 dark:bg-indigo-900/20 px-10 py-6 rounded-2xl border border-indigo-100 dark:border-indigo-800/50 shadow-sm">
             <div class="text-indigo-500 dark:text-indigo-400 text-sm font-bold uppercase mb-2 text-center">本次背题数量</div>
-            <div class="text-6xl font-extrabold text-indigo-700 dark:text-indigo-300 text-center">{{ queue.length }}
+            <div class="text-6xl font-extrabold text-indigo-700 dark:text-indigo-300 text-center">{{ answerSheetSummary.answered }}
             </div>
           </div>
         </div>
       </template>
 
-      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+      <div v-if="!isMemorizeMode && (reviewWrong.length || reviewUnanswered.length)" class="round-actions">
+        <button v-if="reviewWrong.length" @click="startSubset(reviewWrong)">重练本轮错题 <b>{{ reviewWrong.length }}</b></button>
+        <button v-if="reviewUnanswered.length" @click="startSubset(reviewUnanswered)">继续未答题 <b>{{ reviewUnanswered.length }}</b></button>
+      </div>
+      <div class="flex flex-row gap-3 justify-center">
         <button @click="goToSetup"
           class="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 px-6 py-3 rounded-xl font-bold transition btn-float">
           返回首页
         </button>
-        <button @click="restartQuiz" class="btn-cta text-white px-6 py-3 rounded-xl font-bold">
+        <button @click="restartQuiz" class="text-brand-700 dark:text-brand-300 border border-brand-300 px-6 py-3 rounded-xl font-bold">
           再刷一次
         </button>
       </div>
@@ -1829,6 +2114,8 @@
 
   <script src="./config.js"></script>
   <script src="./src/answer-sheet.js"></script>
+  <script src="./src/quiz-session.js"></script>
+  <script src="./src/study-records.js"></script>
   <script src="./src/swipe-navigation.js"></script>
   <script src="./src/export-mistakes.js"></script>
   <script src="src/keyboard-shortcuts.js?v=arrow-navigation"></script>
@@ -1889,7 +2176,7 @@
 
       createApp({
         setup() {
-          const knownQuestionIds = new Set([
+          const knownQuestionIds = new Set(window.quizQuestionIds || [
             ...(window.QUESTIONS_DATA || []),
             ...(window.MAYUAN_QUESTIONS_DATA || []),
           ].map((question) => question.id));
@@ -1898,6 +2185,7 @@
           const isDark = ref(false);
           const showAnnouncement = ref(false);
           const showUpdateLogs = ref(false);
+          const homeTools = ref(false);
           const showExportModal = ref(false);
 
           // 统一管理的公告列表 (按时间倒序排列)
@@ -2014,55 +2302,17 @@
 
           const currentAnnouncement = ref(null);
           const mainAnnouncement = announcementsList.find(a => a.type === "main");
-          const latestUpdate = announcementsList.find(a => a.type === "update");
-
-          const checkAnnouncements = () => {
-            // 1. 检查主公告是否已读
-            const hasSeenMain = localStorage.getItem("main_announcement_seen");
-            if (!hasSeenMain && mainAnnouncement) {
-              currentAnnouncement.value = mainAnnouncement;
-              showAnnouncement.value = true;
-              return;
-            }
-
-            // 2. 检查更新公告是否已读
-            const seenUpdateVersion = parseInt(localStorage.getItem("announcement_seen_version") || "0");
-            if (latestUpdate && seenUpdateVersion < latestUpdate.version) {
-              currentAnnouncement.value = latestUpdate;
-              showAnnouncement.value = true;
-              return;
-            }
-
-            // 3. 全都已经看过了，尝试启动新手指引
-            setTimeout(() => {
-              if (status.value === 'setup' && !showAuth.value) {
-                startGuide();
-              }
-            }, 300);
+          const showIntro = () => {
+            currentAnnouncement.value = mainAnnouncement;
+            showAnnouncement.value = true;
           };
+          const closeAnnouncement = () => { showAnnouncement.value = false; };
 
-          const closeAnnouncement = () => {
-            showAnnouncement.value = false;
-            if (currentAnnouncement.value) {
-              if (currentAnnouncement.value.type === "main") {
-                localStorage.setItem("main_announcement_seen", "1");
-              } else if (currentAnnouncement.value.type === "update") {
-                localStorage.setItem("announcement_seen_version", String(currentAnnouncement.value.version));
-              }
-            }
-
-            // 给一点延迟等弹窗动画结束再检查下一条
-            setTimeout(() => {
-              checkAnnouncements();
-            }, 300);
-          };
-
-          // --- 新手指引 (driver.js) ---
+          // The guide is available on demand, including for returning users.
           const startGuide = async () => {
-            if (localStorage.getItem("has_seen_guide_v1")) return;
-
             const loaded = await Promise.all([QuizBoot.load("guideStyle"), QuizBoot.load("guide")]);
-            if (!loaded.every(Boolean) || status.value !== "setup" || showAuth.value ||
+            if (!loaded.every(Boolean)) return showToast("使用指南暂不可用，请稍后重试。", "warning");
+            if (status.value !== "setup" || showAuth.value ||
                 showAnnouncement.value || showExportModal.value || showAccountModal.value || showUpdateLogs.value) return;
 
             const driver = window.driver.js.driver;
@@ -2079,11 +2329,10 @@
                 { element: '#guide-type', popover: { title: '2. 选择题型', description: '筛选你想做的题型，比如只练单选题或者简答题。' } },
                 { element: '#guide-mode', popover: { title: '3. 刷题顺序', description: '选择顺序和随机抽题，决定题目队列的组织方式。' } },
                 { element: '#guide-question-tags', popover: { title: '4. 题目标签', description: '可同时选择多个错题、全网易错、星标、重点或难记标签，练习命中任一标签的题目。' } },
+                { element: '.study-detail', popover: { title: '学习进度', description: '点开查看各章错题率和完成率，选中章节后可以直接重练错题。' } },
                 { element: '#guide-start', popover: { title: '准备就绪！', description: '点击开始你的刷题之旅吧！祝逢考必过！✨' } },
               ],
-              onDestroyed: () => {
-                localStorage.setItem("has_seen_guide_v1", "1");
-              }
+
             });
 
             driverObj.drive();
@@ -2120,8 +2369,6 @@
               url.searchParams.delete("auth");
               window.history.replaceState(window.history.state, "", url);
               openAuthModal(mode);
-            } else {
-              checkAnnouncements();
             }
 
             if (
@@ -2167,6 +2414,24 @@
           onUnmounted(() => clearInterval(recoveryTimer));
 
           const currentSubject = ref("maogai");
+          const bankState = ref({ maogai: "loading", mayuan: "loading" });
+          for (const [subject, request] of Object.entries(QuizBoot.banks)) {
+            request.then(ok => { bankState.value[subject] = ok ? "ready" : "failed"; });
+          }
+
+          const chooseSubject = async subject => {
+            if (bankState.value[subject] === "loading") return;
+            if (bankState.value[subject] === "failed") {
+              const request = ++quizRequest;
+              isStartingQuiz.value = false;
+              bankState.value[subject] = "loading";
+              const ok = await QuizBoot.load(subject);
+              bankState.value[subject] = ok ? "ready" : "failed";
+              if (request !== quizRequest || status.value !== "setup") return;
+              if (!ok) return showToast("该题库仍不可用，请稍后重试", "warning");
+            }
+            loadSubjectData(subject);
+          };
 
           const loadSubjectData = (subjectId) => {
             currentSubject.value = subjectId;
@@ -2255,8 +2520,12 @@
               types: sortedTypes,
             };
 
+            // Match the chapter picker while retaining the original order inside each chapter.
+            const chapterOrder = new Map(config.value.chapters.map((chapter, i) => [chapter, i]));
+            data.sort((a, b) => chapterOrder.get(a.chapter) - chapterOrder.get(b.chapter));
             selectedChapters.value = [...config.value.chapters];
             if (config.value.types.length > 0) selectedTypes.value = [...config.value.types];
+            restoreFilters();
             
             status.value = 'setup';
           };
@@ -2360,7 +2629,7 @@
             migrateLegacyProgress(localStorage);
             userProgress.value = readProgress(localStorage, null);
 
-            loadSubjectData("maogai");
+            loadSubjectData(window.QUESTIONS_DATA?.length ? "maogai" : "mayuan");
 
             // 初步渲染已经可以解除全局等待，提升体验感受
             isGlobalLoading.value = false;
@@ -2532,6 +2801,10 @@
               if (error) throw error;
 
               removeProgress(localStorage, deletedUserId);
+              for (const slot of Object.values(slots)) slot.close();
+              QuizSession.clear(localStorage, deletedUserId);
+              studyLog.close();
+              StudyRecords.clear(localStorage, deletedUserId);
               alert("账号已成功注销并清除所有数据。");
               showAccountModal.value = false;
               cancelDelete();
@@ -2598,11 +2871,11 @@
             { value: "key", label: "重点练习", icon: "📌" },
             { value: "hard", label: "难记练习", icon: "🧠" },
           ];
-          const selectedQuestionTagSummary = computed(() =>
-            QuestionTags.getQuestionTagSummary(selectedQuestionTags.value),
-          );
           const isMemorizeMode = ref(false); // 新增：全局背题模式开关
           const randomCount = ref(20);
+          const dismissCountWarning = () => {
+            if (toastInfo.value.message === "抽取数量请填写正整数") toastInfo.value.show = false;
+          };
           const mistakeMinCount = ref(1);
           const globalMistakeMinRate = ref(20);
           const exportScopes = ref(["mistake"]);
@@ -2625,12 +2898,6 @@
             { value: "mistake", label: "按错题次数" },
             { value: "type", label: "按题型" },
           ];
-
-          // Mode labels for display
-          const modeLabels = {
-            sequence: "顺序练习",
-            random: "随机抽题",
-          };
 
           // Type icon mapping
           const getTypeIcon = (type) => {
@@ -2728,6 +2995,12 @@
           };
 
           const applyQuizHistoryStatus = (nextStatus) => {
+            // A cached page in browser history may predate a later device edit.
+            if (status.value === "setup" && nextStatus === "quiz" && (sessionView.value.snapshot || sessionView.value.conflict)) {
+              resumeQuiz();
+              if (status.value !== "quiz") replaceQuizHistory("setup", 0);
+              return;
+            }
             if ((nextStatus === "quiz" || nextStatus === "result") && queue.value.length === 0) {
               status.value = "setup";
               replaceQuizHistory("setup", 0);
@@ -3045,55 +3318,79 @@
           };
 
           const isStartingQuiz = ref(false);
+          const replaceDialog = ref(null);
+          const pendingRound = ref(null);
+          const hideReminder = ref(false);
+          const cancelReplacement = () => {
+            replaceDialog.value?.close();
+            pendingRound.value = null;
+            hideReminder.value = false;
+          };
+          let quizRequest = 0;
+          watch([currentSubject, selectedChapters, selectedTypes, mode, randomCount,
+            selectedQuestionTags, mistakeMinCount, globalMistakeMinRate, status], () => {
+            quizRequest++;
+            isStartingQuiz.value = false;
+            if (pendingRound.value) cancelReplacement();
+          }, { deep: true, flush: "sync" });
+
+          const launchRound = ({ items, orderMode, memorize, replay }) => {
+            chapterDialog.value?.close();
+            beginRound(orderMode, replay ? QuizSession.newRoundId() : null);
+            isMemorizeMode.value = memorize;
+            queue.value = items;
+            currentIndex.value = 0;
+            stats.value = { correct: 0, wrong: 0 };
+            attempts.value = {};
+            loadQuestionState();
+            status.value = "quiz";
+            scrollQuizPageToTop();
+            pushQuizHistory("quiz");
+          };
 
           const startQuiz = async (memorize = false) => {
-            if (isAuthTransitioning.value) return;
+            if (isAuthTransitioning.value || isStartingQuiz.value || pendingRound.value) return;
+            const request = ++quizRequest;
             const requestVersion = authTransitionVersion;
-            isMemorizeMode.value = memorize; // 设置当前模式
+            const stale = () => request !== quizRequest || requestVersion !== authTransitionVersion || isAuthTransitioning.value;
+            const count = randomCount.value;
+            if (mode.value === "random" && (!Number.isSafeInteger(count) || count < 1)) {
+              showToast("抽取数量请填写正整数", "warning");
+              return;
+            }
             const safeMistakeMinCount = Math.max(1, Number(mistakeMinCount.value || 1));
             let globalMistakeIds = new Set();
 
             let filtered = allQuestions.value.filter((q) => selectedChapters.value.includes(q.chapter) && selectedTypes.value.includes(q.type));
 
+            let globalUnavailable = false;
             if (selectedQuestionTags.value.includes("global_mistake")) {
-              if (!supabaseClient) {
-                showToast("未连接到云端，无法获取全网易错题。", "error");
-                return;
-              }
               isStartingQuiz.value = true;
               try {
-                const safeGlobalMinRate = Math.max(0, Math.min(100, Number(globalMistakeMinRate.value || 0))) / 100;
-
-                // 调用 RPC 获取易错榜单 (设置 p_min_attempts: 10 确保样本量)
-                const { data, error } = await supabaseClient.rpc('get_high_error_questions', {
-                  p_min_attempts: 10,
-                  p_limit: 50,
-                  p_min_error_rate: safeGlobalMinRate
-                });
-                if (requestVersion !== authTransitionVersion || isAuthTransitioning.value) return;
-
-                if (error) throw error;
-                if (!data || data.length === 0) {
-                  if (selectedQuestionTags.value.length === 1) {
-                    showToast("由于项目处于早期阶段，目前使用人数不多，暂时无法收集到足够多的有效易错题数据，或没有符合条件的题目。", "warning");
-                    isStartingQuiz.value = false;
-                    return;
-                  }
-                } else {
-                  globalMistakeIds = new Set(data.map((item) => item.question_id));
-
-                  filtered.forEach((q) => {
-                    const stats = data.find((item) => item.question_id === q.id);
-                    if (stats) q.global_error_rate = stats.error_rate;
-                  });
+                const rate = Math.max(0, Math.min(100, Number(globalMistakeMinRate.value || 0))) / 100;
+                if (!supabaseClient) throw new Error("Offline");
+                const { data, error } = await progressRequest(signal =>
+                  supabaseClient.rpc("get_high_error_questions", {
+                    p_min_attempts: 10, p_limit: knownQuestionIds.size, p_min_error_rate: rate,
+                  }).abortSignal(signal));
+                if (stale()) return;
+                if (error || !Array.isArray(data)) throw error || new Error("Invalid response");
+                // Apply the top-50 limit inside the selected subject, chapters and types.
+                const eligible = new Set(filtered.map(q => q.id));
+                globalMistakeIds = new Set(data.map(item => item.question_id).filter(id => eligible.has(id)).slice(0, 50));
+                if (!globalMistakeIds.size && selectedQuestionTags.value.length === 1) {
+                  showToast("暂无符合条件的全网易错题，请调整筛选条件或稍后再试。", "warning");
+                  return;
                 }
-
-              } catch (err) {
-                if (requestVersion !== authTransitionVersion) return;
-                console.error("获取全网易错题失败:", err);
-                showToast("获取全网易错题失败，请检查网络或配置。", "error");
-                isStartingQuiz.value = false;
-                return;
+              } catch {
+                if (stale()) return;
+                if (selectedQuestionTags.value.length === 1) {
+                  showToast("获取全网易错题失败，请检查网络或配置。", "error");
+                  return;
+                }
+                globalUnavailable = true;
+              } finally {
+                if (!stale()) isStartingQuiz.value = false;
               }
             }
 
@@ -3109,30 +3406,33 @@
                 const j = Math.floor(Math.random() * (i + 1));
                 [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
               }
-              const count = Number(randomCount.value) || 20;
-              if (count < filtered.length) {
+              if (filtered.length && count > filtered.length) {
+                showToast("符合条件的题目只有 " + filtered.length + " 道，已全部抽取", "info");
+              } else if (count < filtered.length) {
                 filtered = filtered.slice(0, count);
               }
             }
 
+            if (globalUnavailable) {
+              if (!filtered.length) {
+                showToast("全网易错暂不可用，其他标签也没有匹配的题目", "warning");
+                return;
+              }
+              showToast("全网易错暂不可用，本次仅使用其他所选标签", "warning");
+            }
             if (filtered.length === 0) {
               isStartingQuiz.value = false;
               showToast("没有找到符合条件的题目", "info");
               return;
             }
-            queue.value = filtered;
-            currentIndex.value = 0;
-            stats.value = { correct: 0, wrong: 0 };
-            attempts.value = {};
-            loadQuestionState();
-            status.value = "quiz";
-            scrollQuizPageToTop();
-            pushQuizHistory("quiz");
-            isStartingQuiz.value = false; // 成功进入答题后，重置按钮状态
+            requestRound({ items: filtered, orderMode: mode.value, memorize });
           };
 
           const restartQuiz = () => {
-            startQuiz(isMemorizeMode.value); // 保持重启时的模式一致
+            // A resumed round may have been built on a different device with
+            // different filters. Replay its IDs instead of the local defaults.
+            if (!replayMode) return startQuiz(isMemorizeMode.value);
+            requestRound({ items: queue.value, orderMode: replayMode, memorize: isMemorizeMode.value, replay: true });
           };
 
           const computeGraded = () => {
@@ -3149,7 +3449,8 @@
               hasSubmitted: !!hasSubmitted.value,
               isCorrect: !!isCorrect.value,
               subjectiveStatus: subjectiveStatus.value || "pending",
-              graded: computeGraded(),
+              viewed: isMemorizeMode.value,
+              graded: !isMemorizeMode.value && computeGraded(),
             };
           };
 
@@ -3182,6 +3483,7 @@
             if (!attempt) {
               resetQuestionState();
               if (isMemorizeMode.value) {
+                attempts.value[q.id] = { viewed: true };
                 hasSubmitted.value = true;
                 showNote.value = true;
               }
@@ -3202,6 +3504,30 @@
             nextTick(() => {
               if (textarea.value) textarea.value.style.height = "auto";
             });
+          };
+
+          const sheetDialog = ref(null);
+          const sheetPage = ref(0);
+          const sheetNumber = ref("");
+          const sheetPages = computed(() => Math.ceil(queue.value.length / AnswerSheet.PAGE_SIZE));
+          const sheetQuestions = computed(() => AnswerSheet.getPage(queue.value, sheetPage.value));
+          const openAnswerSheet = () => {
+            sheetPage.value = Math.floor(currentIndex.value / AnswerSheet.PAGE_SIZE);
+            sheetNumber.value = "";
+            showAnswerSheet.value = true;
+            nextTick(() => sheetDialog.value?.showModal());
+          };
+          const closeAnswerSheet = () => {
+            sheetDialog.value?.close();
+            showAnswerSheet.value = false;
+          };
+          const jumpUnanswered = () => {
+            goToQuestion(AnswerSheet.nextUnanswered(queue.value, attempts.value, currentIndex.value));
+          };
+          const sheetLabel = (question, index) => {
+            const done = AnswerSheet.isQuestionAnswered(question, attempts.value[question.id]);
+            const label = isMemorizeMode.value ? (done ? "已看" : "未看") : (done ? "已做" : "未做");
+            return "第 " + (index + 1) + " 题，" + label;
           };
 
           const answerSheetButtonClass = (question, index) => {
@@ -3233,11 +3559,12 @@
 
           const goToQuestion = (index) => {
             if (isAuthTransitioning.value || status.value !== "quiz") return;
-            if (index < 0 || index >= queue.value.length) return;
+            if (!Number.isInteger(index) || index < 0 || index >= queue.value.length) return;
             storeCurrentAttempt();
             currentIndex.value = index;
             loadQuestionState();
-            showAnswerSheet.value = false;
+            closeAnswerSheet();
+            scrollQuizPageToTop();
           };
 
           const getTouchPoint = (event) =>
@@ -3511,6 +3838,7 @@
                   reportToGlobalStats(qid, isCorrect.value);
                 }
 
+                studyLog.mark(qid, isCorrect.value);
                 if (isCorrect.value) {
                   stats.value.correct++;
                 } else {
@@ -3527,6 +3855,9 @@
           };
 
           const isKeyboardBlockingOverlayOpen = () =>
+            chapterDialog.value?.open ||
+            resumeDialog.value?.open ||
+            replaceDialog.value?.open ||
             showAnnouncement.value ||
             showUpdateLogs.value ||
             showExportModal.value ||
@@ -3559,6 +3890,8 @@
 
             if (action.type === "select") {
               selectOption(action.option);
+              // Return Enter to answering after the user tabbed to a tag or the note panel.
+              document.querySelector('[data-answer-option="' + action.option + '"]')?.focus();
             } else if (action.type === "submit") {
               submitAnswer();
             } else if (action.type === "previous") {
@@ -3575,6 +3908,7 @@
             if (isAuthTransitioning.value || status.value !== "quiz") return;
             if (hasSubmitted.value) return;
             if (currentQuestion.value.id) {
+              studyLog.mark(currentQuestion.value.id, false);
               stats.value.wrong++;
               reportError(currentQuestion.value.id, true);
               hasSubmitted.value = true;
@@ -3594,6 +3928,7 @@
             if (prev && prev.graded) return;
 
             subjectiveStatus.value = correct ? "correct" : "wrong";
+            studyLog.mark(qid, correct);
 
             if (correct) {
               stats.value.correct++;
@@ -3947,8 +4282,6 @@
               return;
             }
 
-            console.log(`[全网易错] 正在为用户 ${currentUser.value.email} 上报题目 ${questionId}, 结果: ${isCorrect ? '正确' : '错误'}`);
-
             try {
               // 2. 调用我们在 Supabase 中写好的安全 RPC
               const { error } = await supabaseClient.rpc('report_question_attempt', {
@@ -3964,6 +4297,7 @@
 
               // 3. 上报成功后，在小本本里打个勾
               userProgress.value.reported_questions[questionId] = true;
+              saveProgress("reported_questions", questionId);
               console.log(`[全网易错] 上报成功！已记录到本地防刷本。`);
 
             } catch (err) {
@@ -4124,6 +4458,308 @@
             }
           };
 
+          // The session owns the round only. Long-term notes, mistakes and tags
+          // keep their own lifecycle, including when this round is discarded.
+          const studyState = ref({ records: {} });
+          const study = computed(() => StudyRecords.summarize(allQuestions.value, studyState.value.records));
+          const chapterDialog = ref(null);
+          const progressOpen = ref(false);
+          const focusChapter = ref(null);
+          const chapterChart = computed(() => StudyRecords.chapterChart(study.value));
+          const chartSelection = computed(() => chapterChart.value.points.find(row => row.name === focusChapter.value)
+            || chapterChart.value.focus);
+          const moveChapter = (event, index) => {
+            const point = chapterChart.value.points[index];
+            if (!point) return;
+            focusChapter.value = point.name;
+            event.currentTarget.parentElement.querySelectorAll(".chart-column")[index].focus({ preventScroll: true });
+          };
+          const openChapters = async () => {
+            focusChapter.value = null;
+            progressOpen.value = true;
+            await nextTick();
+            if (chapterDialog.value) {
+              chapterDialog.value.showModal();
+              chapterDialog.value.scrollTop = 0;
+            }
+          };
+          const reviewWrong = computed(() => StudyRecords.review(queue.value, attempts.value, "wrong"));
+          const reviewUnanswered = computed(() => StudyRecords.review(queue.value, attempts.value, "unanswered"));
+
+          const restoreFilters = () => {
+            if (!config.value.chapters?.length) return;
+            const prefs = StudyRecords.filters(localStorage, currentUser.value?.id, currentSubject.value, config.value);
+            selectedChapters.value = prefs.chapters;
+            selectedTypes.value = prefs.types;
+            selectedQuestionTags.value = prefs.tags;
+            mode.value = prefs.mode;
+            randomCount.value = prefs.count;
+            mistakeMinCount.value = prefs.mistakes;
+            globalMistakeMinRate.value = prefs.rate;
+          };
+          const resetFilters = () => {
+            localStorage.removeItem(StudyRecords.filterKey(currentUser.value?.id, currentSubject.value));
+            restoreFilters();
+          };
+          watch(() => currentUser.value?.id, restoreFilters, { flush: "sync" });
+          watch([selectedChapters, selectedTypes, selectedQuestionTags, mode, randomCount,
+            mistakeMinCount, globalMistakeMinRate], () => {
+            if (!config.value.chapters?.length || !selectedChapters.value.length || !selectedTypes.value.length) return;
+            const key = StudyRecords.filterKey(currentUser.value?.id, currentSubject.value);
+            localStorage.setItem(key, JSON.stringify({
+              chapters: selectedChapters.value, types: selectedTypes.value, tags: selectedQuestionTags.value,
+              mode: mode.value, count: randomCount.value, mistakes: mistakeMinCount.value, rate: globalMistakeMinRate.value,
+            }));
+          }, { deep: true });
+          const startSubset = items => {
+            requestRound({ items: [...items], orderMode: "sequence", memorize: false, replay: true });
+          };
+          const practiceChapter = (chapter, kind) => {
+            const pool = allQuestions.value.filter(q => {
+              if (chapter && q.chapter !== chapter) return false;
+              const result = studyState.value.records[q.id];
+              if (kind === "wrong") return result?.[1] === false;
+              if (kind === "new") return !result;
+              return true;
+            });
+            startSubset(pool);
+          };
+
+          let studyLog;
+          watch(() => currentUser.value?.id || null, owner => {
+            studyLog?.close();
+            chapterDialog.value?.close();
+            studyLog = StudyRecords.connect({
+              owner, storage: localStorage, ids: knownQuestionIds,
+              notify: value => { studyState.value = value; },
+              async request(params) {
+                if (owner !== currentUser.value?.id) throw Error("Account changed");
+                const { data, error } = await progressRequest(signal =>
+                  supabaseClient.rpc("sync_quiz_results", params).abortSignal(signal));
+                if (error) throw error;
+                return data;
+              },
+            });
+            studyLog.sync(true);
+          }, { immediate: true, flush: "sync" });
+          const refreshStudy = () => studyLog.sync(true);
+          const syncStudy = () => studyLog.sync(!document.hidden);
+          onMounted(() => {
+            window.addEventListener("online", refreshStudy);
+            document.addEventListener("visibilitychange", syncStudy);
+          });
+          onUnmounted(() => {
+            studyLog.close();
+            window.removeEventListener("online", refreshStudy);
+            document.removeEventListener("visibilitychange", syncStudy);
+          });
+
+          const sessionViews = ref({});
+          const sessionView = computed(() => sessionViews.value[currentSubject.value]);
+          const sessionBank = () => window.quizAssets[currentSubject.value].hash;
+          const sessionExpired = computed(() => sessionView.value.invalid ||
+            (sessionView.value.snapshot && sessionView.value.snapshot.bank !== sessionBank()));
+          const canResume = computed(() => Boolean(sessionView.value.snapshot) &&
+            !sessionExpired.value && !sessionView.value.conflict);
+          const sessionSummary = QuizSession.summary;
+          const sessionTime = time => time ? new Date(time).toLocaleString("zh-CN", {
+            year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+          }) : "时间未知";
+          const resumeDialog = ref(null);
+          const resumeOpen = ref(false);
+          const resumeDetails = computed(() => {
+            if (!resumeOpen.value || !canResume.value) return null;
+            const info = QuizSession.describe(sessionView.value.snapshot);
+            const question = allQuestions.value.find(q => q.id === info.questionId);
+            if (!question) return null;
+            const prompt = (question.question_content || "").replace(/^\s*\d+\s*[.．、]\s*/, "");
+            return { ...info, question, prompt };
+          });
+          const openResume = async () => {
+            if (isAuthTransitioning.value || isStartingQuiz.value || status.value !== "setup") return;
+            resumeOpen.value = true;
+            if (currentUser.value) refreshSession();
+            await nextTick();
+            if (resumeOpen.value && resumeDialog.value) {
+              resumeDialog.value.showModal();
+              resumeDialog.value.scrollTop = 0;
+            }
+          };
+          const closeResume = () => {
+            resumeDialog.value?.close();
+            resumeOpen.value = false;
+          };
+          const sessionMessage = computed(() => {
+            const view = sessionView.value;
+            if (view.status === "conflict") return "另一台设备更新了练习，回到首页可选择保留的记录";
+            if (view.temporary) return "本机存储异常，请先复制未保存的答题草稿";
+            return {
+              local: "练习保存在本机", syncing: "正在同步练习…", pending: "练习待同步",
+              synced: "练习已同步", offline: "续练同步暂不可用，将自动重试",
+            }[view.status];
+          });
+
+          let slots = {}, round = null, replayMode = null;
+          const activeSlot = () => slots[currentSubject.value];
+          const closeSessions = () => {
+            cancelReplacement();
+            closeResume();
+            for (const slot of Object.values(slots)) slot.close();
+            slots = {};
+            sessionViews.value = {};
+            round = null;
+            replayMode = null;
+          };
+          const refreshSessions = () => {
+            for (const slot of Object.values(slots)) slot.refresh();
+          };
+          const refreshSession = () => activeSlot().refresh();
+          watch(() => currentUser.value?.id || null, owner => {
+            closeSessions();
+            for (const subject of QuizSession.subjects) {
+              slots[subject] = QuizSession.create({
+                owner, subject, storage: localStorage, knownIds: knownQuestionIds,
+                active: () => round?.subject === subject && status.value === "quiz",
+                notify: view => { sessionViews.value[subject] = view; },
+                async request(params) {
+                  if (owner !== currentUser.value?.id) throw Error("Account changed");
+                  const { data, error } = await progressRequest(signal =>
+                    supabaseClient.rpc("sync_quiz_session", params).abortSignal(signal));
+                  if (error) throw error;
+                  return data;
+                },
+              });
+            }
+            refreshSessions();
+          }, { immediate: true, flush: "sync" });
+
+          const reminderKey = () => QuizSession.reminderKey(currentUser.value?.id);
+          const replacementHidden = () => localStorage.getItem(reminderKey()) === "1";
+          const restoreReminder = () => {
+            localStorage.removeItem(reminderKey());
+            showToast("已恢复新练习提醒", "success");
+          };
+          const requestRound = next => {
+            if (isAuthTransitioning.value || isStartingQuiz.value || pendingRound.value || !next.items.length) return;
+            if (sessionView.value.conflict) {
+              chapterDialog.value?.close();
+              openResume();
+              return;
+            }
+            const saved = sessionView.value.snapshot;
+            if ((!saved && !sessionExpired.value) || replacementHidden()) return launchRound(next);
+            // Keep the prepared queue (including its random order) until the user decides.
+            pendingRound.value = { next, saved, position: saved && saved.index + 1, total: saved?.ids.length };
+            nextTick(() => replaceDialog.value?.showModal());
+          };
+          const confirmReplacement = () => {
+            if (!pendingRound.value) return;
+            const { next, saved } = pendingRound.value;
+            const remember = hideReminder.value;
+            cancelReplacement();
+            if (isAuthTransitioning.value || isStartingQuiz.value) return;
+            // A sync can replace the displayed record while the dialog is open.
+            if (sessionView.value.conflict || sessionView.value.snapshot !== saved) return requestRound(next);
+            if (remember) localStorage.setItem(reminderKey(), "1");
+            launchRound(next);
+          };
+          const beginRound = (orderMode, resumedId = null) => {
+            round = {
+              id: resumedId || QuizSession.newRoundId(), mode: orderMode, subject: currentSubject.value,
+              bank: sessionBank(), resumed: Boolean(resumedId),
+            };
+            replayMode = null;
+          };
+          const saveRound = () => {
+            if (!round || isAuthTransitioning.value || round.subject !== currentSubject.value || !queue.value.length) return;
+            storeCurrentAttempt();
+            const { snapshot, drafts } = QuizSession.capture({
+              ...round, queue: queue.value, index: currentIndex.value,
+              memorize: isMemorizeMode.value, attempts: attempts.value,
+            });
+            activeSlot().save(snapshot, drafts);
+          };
+
+          const resumeQuiz = () => {
+            const { snapshot, drafts, conflict } = sessionView.value;
+            if (status.value !== "setup" || conflict || isStartingQuiz.value || isAuthTransitioning.value) return;
+            const saved = QuizSession.restore(snapshot, drafts, sessionBank(), allQuestions.value);
+            if (!saved) return showToast("题库已更新，请重新开始练习。", "warning");
+            closeResume();
+            beginRound(snapshot.mode, snapshot.id);
+            queue.value = saved.queue;
+            currentIndex.value = snapshot.index;
+            attempts.value = saved.attempts;
+            stats.value = saved.stats;
+            isMemorizeMode.value = snapshot.memorize;
+            loadQuestionState();
+            status.value = "quiz";
+            scrollQuizPageToTop();
+            pushQuizHistory("quiz");
+          };
+          const discardSession = () => {
+            if (isAuthTransitioning.value || sessionView.value.conflict) return;
+            if (!window.confirm("放弃本科目未完成的练习和本机答题草稿？错题、标记和笔记都会保留。")) return;
+            round = null;
+            queue.value = [];
+            activeSlot().save(null);
+            activeSlot().flush();
+            closeResume();
+          };
+          const resolveSession = keepLocal => {
+            if (isAuthTransitioning.value || status.value !== "setup") return;
+            if (!window.confirm(keepLocal ? "用本机练习状态替换云端记录？" : "采用云端练习状态？另一轮的本机答题草稿将不再保留。")) return;
+            round = null;
+            queue.value = [];
+            activeSlot().resolve(keepLocal);
+          };
+
+          // Vue batches a navigation and its editor reset into a single capture.
+          watch([currentIndex, userSelection, userInputText, hasSubmitted, subjectiveStatus], () => {
+            if (status.value === "quiz") saveRound();
+          }, { deep: true });
+          watch(status, (next, before) => {
+            homeTools.value = false;
+            if (!round || isAuthTransitioning.value) return;
+            if (next === "quiz") {
+              saveRound();
+            } else if (before === "quiz") {
+              if (next === "result") {
+                replayMode = round.resumed ? round.mode : null;
+                activeSlot().save(null);
+                round = null;
+              } else {
+                saveRound();
+                round = null;
+              }
+              activeSlot().flush();
+              studyLog.sync();
+            }
+          }, { flush: "sync" });
+          watch(currentSubject, () => {
+            closeResume();
+            round = null;
+            replayMode = null;
+            queue.value = [];
+            refreshSession();
+          });
+          const flushSessions = () => {
+            if (status.value === "quiz") saveRound();
+            for (const slot of Object.values(slots)) slot.flush();
+          };
+          const sessionVisibility = () => document.hidden ? flushSessions() : refreshSessions();
+          onMounted(() => {
+            document.addEventListener("visibilitychange", sessionVisibility);
+            window.addEventListener("pagehide", flushSessions);
+            window.addEventListener("online", refreshSessions);
+          });
+          onUnmounted(() => {
+            document.removeEventListener("visibilitychange", sessionVisibility);
+            window.removeEventListener("pagehide", flushSessions);
+            window.removeEventListener("online", refreshSessions);
+            closeSessions();
+          });
+
           const prevQuestionWithAnimation = () => animateQuestionCardTransition("previous");
           const nextQuestionWithAnimation = () => animateQuestionCardTransition("next");
 
@@ -4137,9 +4773,16 @@
             mode,
             selectedQuestionTags,
             questionTagOptions,
-            selectedQuestionTagSummary,
+            startGuide, showIntro, resetFilters,
+            reviewWrong, reviewUnanswered, startSubset,
+            study, studyState, refreshStudy, chapterDialog, openChapters, practiceChapter,
+            progressOpen, chapterChart, chartSelection, focusChapter, moveChapter,
+            sessionViews, sessionView, sessionMessage, sessionSummary, sessionTime, sessionExpired, canResume,
+            resumeQuiz, resolveSession, discardSession, refreshSession,
+            resumeDialog, resumeOpen, resumeDetails, openResume, closeResume,
+            replaceDialog, pendingRound, hideReminder, cancelReplacement, confirmReplacement, replacementHidden, restoreReminder,
             isMemorizeMode,
-            randomCount,
+            randomCount, dismissCountWarning,
             mistakeMinCount,
             globalMistakeMinRate,
             exportScopes,
@@ -4180,6 +4823,8 @@
             showErrorCount,
             showAnswerSheet,
             answerSheetSummary,
+            sheetDialog, sheetPage, sheetNumber, sheetPages, sheetQuestions, sheetLabel,
+            openAnswerSheet, closeAnswerSheet, jumpUnanswered,
             answerSheetButtonClass,
             goToQuestion,
             questionCardViewport,
@@ -4230,10 +4875,10 @@
             tagButtonClass,
             stats,
             accuracy,
-            modeLabels,
             getTypeIcon,
             currentSubject,
-            loadSubjectData,
+            chooseSubject,
+            bankState,
             exportMistakes,
             handleExportFormat,
 
@@ -4244,7 +4889,7 @@
             toastInfo,
             showAnnouncement,
             closeAnnouncement,
-            showUpdateLogs,
+            showUpdateLogs, homeTools,
             showExportModal,
             announcementsList,
             currentAnnouncement,

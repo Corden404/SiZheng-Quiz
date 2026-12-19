@@ -26,14 +26,14 @@ function app() {
     nextTick: fn => fn(), showToast() {}, console: { log() {}, error() {} },
     window: { clearTimeout: () => { state.timerCleared = true; } },
     supabaseClient: { auth: { signOut: async () => {} } },
-    QuestionTags: require("../src/question-tags.js"),
+    quizRequest: 0, QuestionTags: require("../src/question-tags.js"),
     scrollQuizPageToTop() {}, pushQuizHistory() {},
   };
   const initial = {
     status: "quiz", queue: [{ id: "q1", chapter: "one", type: "choice" }], currentIndex: 0,
     currentUser: { id: "a" }, userProgress: security.createEmptyProgress(), isAuthTransitioning: false,
     attempts: { q1: { graded: true } }, stats: { correct: 7, wrong: 2 }, isMemorizeMode: true,
-    isStartingQuiz: false, showAnswerSheet: true, showExportModal: true, isLoadingPublicNotes: true,
+    isStartingQuiz: false, pendingRound: null, showAnswerSheet: true, showExportModal: true, isLoadingPublicNotes: true,
     userSelection: ["A"], userInputText: "private answer", hasSubmitted: true, isCorrect: true,
     subjectiveStatus: "correct", showErrorCount: true, showNote: true, noteTab: "public",
     noteContent: "private note", shareToPublic: true, publicNotes: [{ content: "old" }],
@@ -77,7 +77,7 @@ test("logout clears the whole quiz session before another identity can use it", 
 test("a pending global-mistake lookup cannot restart the previous user's quiz", async () => {
   const s = app();
   let resolve;
-  s.supabaseClient.rpc = () => new Promise(done => { resolve = done; });
+  s.supabaseClient.rpc = () => ({ abortSignal: () => new Promise(done => { resolve = done; }) });
   const start = s.api.startQuiz();
   await s.api.logout();
   resolve({ data: [{ question_id: "q1", error_rate: 1 }], error: null });

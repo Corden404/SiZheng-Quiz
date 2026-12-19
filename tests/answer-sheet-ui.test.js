@@ -6,19 +6,19 @@ const html = fs.readFileSync("index.html", "utf8");
 
 test("quiz page loads and exposes the answer sheet", () => {
   assert.match(html, /<script src="\.\/src\/answer-sheet\.js"><\/script>/);
-  assert.match(html, /@click="showAnswerSheet = true"/);
+  assert.match(html, /@click="openAnswerSheet"/);
   assert.match(html, /答题卡/);
   assert.match(html, /v-if="showAnswerSheet"/);
   assert.match(html, /answerSheetSummary\.unanswered/);
 });
 
 test("answer sheet renders question numbers and jumps to the selected question", () => {
-  assert.match(html, /v-for="\(question, index\) in queue"/);
+  assert.match(html, /v-for="\{ question, index \} in sheetQuestions"/);
   assert.match(html, /@click="goToQuestion\(index\)"/);
   assert.match(html, /answerSheetButtonClass\(question, index\)/);
   assert.match(html, /\{\{ index \+ 1 \}\}/);
   assert.match(html, /const goToQuestion = \(index\) => \{/);
-  assert.match(html, /storeCurrentAttempt\(\);[\s\S]*currentIndex\.value = index;[\s\S]*loadQuestionState\(\);[\s\S]*showAnswerSheet\.value = false;/);
+  assert.match(html, /storeCurrentAttempt\(\);[\s\S]*currentIndex\.value = index;[\s\S]*loadQuestionState\(\);[\s\S]*closeAnswerSheet\(\);/);
 });
 
 test("answer sheet state uses the shared AnswerSheet helper", () => {

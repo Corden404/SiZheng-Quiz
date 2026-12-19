@@ -1,0 +1,9 @@
+ALTER TABLE private_security.profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private_security.valid_questions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private_security.public_note_emails_20260622 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private_security.public_notes_duplicates_20260622 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private_security.public_notes_invalid_questions_20260622 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private_security.public_notes_invalid_content_20260622 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private_security.removed_public_note_likes_20260622 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private_security.user_progress_orphans_20260622 ENABLE ROW LEVEL SECURITY;
+ALTER TABLE private_security.user_question_reports_orphans_20260622 ENABLE ROW LEVEL SECURITY;
