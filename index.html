@@ -714,6 +714,59 @@
       .failure-card > svg { width: 9rem; }
       #retry-startup { margin-top: 1rem; }
     }
+    .plaza, .bookmark-dialog {
+      --paper: #fff; --note-line: #e1e9ed; --tint: #e5f7f0; --ink: #283949;
+      --subtle: #627486; --pine: #047857; --soft: #f5f8fa;
+      color: var(--ink);
+    }
+    .dark .plaza, .dark .bookmark-dialog {
+      --paper: #1d2b40; --note-line: #354358; --tint: #133f3a; --ink: #e2e8f0;
+      --subtle: #afc1d2; --pine: #67e8be; --soft: #122035;
+    }
+    .bookmark-dialog { width: min(35rem,94vw); max-height: 86dvh; margin: auto; border-radius: 1.3rem; background: var(--paper); overscroll-behavior: contain; }
+    .bookmark-dialog::backdrop { background: #07182980; backdrop-filter: blur(3px); }
+    body:has(.bookmark-dialog[open]) { overflow: hidden; }
+    .plaza { font-size: 13px; scroll-margin-top: 90px; text-align: left; }
+    .plaza-search, .plaza-byline, .plaza-tools, .plaza-actions, .plaza-pages {
+      display: flex; align-items: center; gap: 8px; color: var(--subtle);
+    }
+    .plaza-search { border: 1px solid var(--note-line); border-radius: 12px; padding: 4px 4px 4px 12px; background: var(--soft); }
+    .plaza-search:focus-within { border-color: var(--pine); }
+    .plaza-search input { min-width: 0; flex: 1; background: none; font-size: 16px; outline: none; color: var(--ink); }
+    .plaza-search input::placeholder { font-size: 14px; }
+    .plaza button { min-height: 34px; font-weight: 600; padding: 0 8px; border-radius: 9px; }
+    .plaza button:disabled { opacity: .45; }
+    .plaza button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+    .plaza-search button { background: #047857; color: white; padding: 0 16px; }
+    .plaza-tools { margin: 10px 0; gap: 2px; flex-wrap: wrap; }
+    .plaza-tools select { margin-left: auto; font-size: 12px; color: var(--subtle); background-color: var(--paper); min-height: 34px;
+      border: 1px solid var(--note-line); border-radius: 9px; padding: 0 5px; }
+    .plaza button:focus-visible, .plaza select:focus-visible { outline: 2px solid var(--pine); }
+    .plaza-tools button, .plaza-tools select { cursor: pointer; }
+    .plaza-card, .plaza-pages { scroll-margin: 82px 0 160px; }
+    .plaza-byline > span { font-size: 10px; }
+    @media(max-width:360px) {
+      .plaza .plaza-tools button { padding: 0 5px; }
+      .plaza-tools select {padding: 0 2px; }
+    }
+    .plaza-tools button[aria-pressed=true], .plaza-term { color: var(--pine); background: var(--tint); }
+    .plaza .plaza-term { margin-bottom: 10px; overflow-wrap: anywhere; }
+    .plaza > p { background: var(--soft); border-radius: 12px; padding: 24px 12px; text-align: center; color: var(--subtle); }
+    .plaza-card { border-radius: 14px; border: 1px solid var(--note-line); padding: 12px 14px 6px; background: var(--paper); margin-bottom: 10px; }
+    .plaza-byline { font-size: 12px; }
+    .plaza-byline > span { display: grid; place-items: center; border-radius: 50%; width: 26px; height: 26px; font-weight: 700; background: var(--tint); color: var(--pine); }
+    .plaza-card:nth-child(2) .plaza-byline > span { background: #ede9fe; color: #6d48ac; }
+    .plaza-card:nth-child(3) .plaza-byline > span { background: #fef3c7; color: #b45309; }
+    .plaza-byline time { margin-left: auto; font-size: 11px; }
+    .plaza-question { font-size: 13px; font-weight: 600; background: var(--soft); border-left: 3px solid var(--pine); padding: 9px; margin-top: 8px; }
+    .plaza-content { white-space: pre-wrap; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; margin: 8px 0 3px; }
+    .plaza-actions { justify-content: flex-end; gap: 6px; font-size: 12px; }
+    .plaza-actions button { display: inline-flex; align-items: center; gap: 5px; padding: 0 5px; }
+    .plaza-actions button[aria-pressed=true] { color: var(--pine); }
+    .plaza-actions .plaza-withdraw { color: #e11d48; margin-right: auto; }
+    .plaza-actions button[aria-label][aria-pressed=true] { color: #e11d48; }
+    .plaza-pages { justify-content: space-between; }
+    .plaza-pages button, .plaza > p button { color: var(--pine); background: var(--tint); padding: 0 14px; }
   </style>
 </head>
 
@@ -770,6 +823,67 @@
       </main>
     </div>
   </div>
+  <template id="note-results">
+    <section class="plaza" :aria-busy="loading">
+      <form class="plaza-search" role="search" @submit.prevent="$emit('filter',{ search:model.draft.trim() })">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" v-model="model.draft" maxlength="100" aria-label="搜索解析关键词"
+          :placeholder="model.scope === 'saved' ? '搜索已收藏的解析' : '搜索本题解析'" @search="!model.draft && model.search && $emit('filter',{search:''})">
+        <button type="submit" :disabled="busy">搜索</button>
+      </form>
+      <div class="plaza-tools">
+        <template v-if="model.scope !== 'saved'">
+          <button :aria-pressed="model.scope === 'question'" @click="$emit('filter', {scope:'question'})">全部</button>
+          <button :aria-pressed="model.scope === 'mine'" @click="$emit('filter', {scope:'mine'})">我的发布</button>
+          <button @click="$emit('bookmarks')" :disabled="busy">我的收藏</button>
+        </template>
+        <span v-else>共 {{ model.total }} 条收藏</span>
+        <select aria-label="排列顺序" :value="model.sort" @change="$emit('filter',{sort:$event.target.value})">
+          <option value="popular">最多赞</option>
+          <option value="latest">{{ model.scope === 'saved' ? '最近收藏' : '最新发布' }}</option>
+        </select>
+      </div>
+      <button v-if="model.search" class="plaza-term" @click="model.draft = ''; $emit('filter',{search:''})">
+        清除搜索「{{ model.search }}」 ×
+      </button>
+      <p v-if="loading" role="status">正在读取解析…</p>
+      <p v-else-if="model.error" role="alert">加载失败，<button @click="$emit('filter',{page:model.page})">重新加载</button></p>
+      <p v-else-if="!publicNotes.length" role="status">
+        {{ model.search ? '没有匹配的解析，试试其他关键词。' : model.scope === 'saved' ? '点解析下方的收藏，就能在这里找到它。' : model.scope === 'mine' ? '你还没有发布这道题的解析。' : '暂无解析，欢迎从「我的笔记」分享解题思路。' }}
+      </p>
+      <div v-else>
+        <article v-for="(pn, index) in publicNotes" :key="pn.id" class="plaza-card">
+          <div class="plaza-byline">
+            <span aria-hidden="true">{{ (pn.display_name || '学').slice(-2) }}</span>
+            <strong>{{ pn.display_name }}</strong>
+            <time :datetime="pn.created_at">{{ new Date(pn.created_at).toLocaleDateString() }}</time>
+          </div>
+          <div v-if="model.scope === 'saved'" class="plaza-question">{{ pn.question }}</div>
+          <div class="plaza-content">{{ pn.content }}</div>
+          <div class="plaza-actions">
+            <button v-if="pn.isMine && model.scope !== 'saved'" class="plaza-withdraw" @click="$emit('withdraw', pn)" :disabled="busy">撤回公开版</button>
+            <button :aria-pressed="pn.isLikedByMe" :disabled="pn.liking" @click="$emit('like', pn)" aria-label="点赞">
+              <svg width="16" height="16" :fill="pn.isLikedByMe ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
+              </svg>{{ pn.likes || '赞' }}
+            </button>
+            <button :aria-pressed="pn.isSaved" :disabled="pn.saving" @click="$emit('bookmark', pn)">
+              <svg width="16" height="16" :fill="pn.isSaved ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 4q0-2 2-2h10q2 0 2 2v17l-7-5-7 5z"/>
+              </svg>{{ pn.isSaved ? '已收藏' : '收藏' }}
+            </button>
+          </div>
+        </article>
+        <nav v-if="model.pages > 1" aria-label="解析翻页" class="plaza-pages">
+          <button :disabled="model.page <= 1" @click="$emit('filter',{ page:model.page-1 })">上一页</button>
+          <span aria-live="polite">第 {{ model.page }} / {{ model.pages }} 页</span>
+          <button :disabled="model.page >= model.pages" @click="$emit('filter',{ page:model.page+1 })">下一页</button>
+        </nav>
+      </div>
+      <div v-if="model.message" role="alert" class="text-sm text-rose-500">{{ model.message }}</div>
+    </section>
+  </template>
+
   <div id="app" class="max-w-7xl mx-auto p-4">
     <!-- 全局 Toast 提示 -->
     <div v-cloak v-if="toastInfo.show"
@@ -897,6 +1011,10 @@
                 class="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 transition flex items-center gap-2 font-medium">
                 ⚙️ 账号管理
               </button>
+              <button @click="openBookmarks" :disabled="publicNoteBusy"
+                class="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 font-medium">
+                🔖 我的收藏
+              </button>
               <button @click="logout(); showUserMenu = false"
                 class="w-full text-left px-4 py-2.5 text-sm hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 dark:text-red-400 transition flex items-center gap-2 font-medium">
                 🚪 退出登录
@@ -912,6 +1030,29 @@
         </template>
       </div>
     </div>
+
+    <aside v-cloak v-if="currentUser || storageWarning"
+      class="mb-3 text-xs text-slate-600 dark:text-slate-300">
+      <div class="flex flex-wrap gap-2 items-center justify-end" role="status">
+        <span v-if="storageWarning" class="text-rose-700 dark:text-rose-300">本机存储异常，未同步的更改可能只在本页保留。请先复制重要笔记。</span>
+        <button v-if="storageWarning" @click="retryStorage" class="py-1 px-2 underline font-bold">重试本机保存</button>
+        <span v-if="currentUser">{{ syncLabels[syncState] }}</span>
+        <button v-if="currentUser && syncState === 'offline'" @click="restoreCloudProgress"
+          class="py-1 px-2 underline font-bold">重试同步</button>
+      </div>
+      <details v-for="(remote, id) in noteConflicts" :key="id"
+        class="mt-2 p-3 rounded-xl border border-amber-400 bg-amber-50 dark:bg-surface-800">
+        <summary class="font-bold cursor-pointer">{{ id }} 的笔记有两个版本，点击选择保留内容</summary>
+        <p class="mt-2 font-bold">本机保存的版本</p>
+        <p class="whitespace-pre-wrap break-words">{{ userProgress.notes[id] || '（空）' }}</p>
+        <p class="mt-2 font-bold">云端版本</p>
+        <p class="whitespace-pre-wrap break-words">{{ remote || '（空）' }}</p>
+        <div class="flex gap-4 mt-2 text-sm font-bold">
+          <button :disabled="syncState === 'syncing'" @click="resolveNote(id, true)" class="py-2 underline">保留本机版</button>
+          <button :disabled="syncState === 'syncing'" @click="resolveNote(id, false)" class="py-2 underline">保留云端版</button>
+        </div>
+      </details>
+    </aside>
 
     <!-- 导出错题弹窗 -->
     <div v-cloak v-if="showExportModal" @click.self="showExportModal = false"
@@ -1124,6 +1265,18 @@
     </div>
 
     <!-- 账号管理弹窗 -->
+    <dialog v-if="plaza.scope === 'saved'" ref="bookmarkDialog" class="bookmark-dialog"
+      aria-labelledby="bookmarks-heading" @close="closeBookmarks" @click.self="bookmarkDialog.close()">
+      <div class="p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 id="bookmarks-heading" class="text-lg font-bold">我的收藏</h2>
+          <button class="text-sm font-bold px-3 py-2" @click="bookmarkDialog.close()">关闭</button>
+        </div>
+        <note-results :model="plaza" :public-notes="publicNotes" :loading="isLoadingPublicNotes" :busy="publicNoteBusy"
+        @filter="updatePlaza" @bookmarks="openBookmarks" @like="toggleLike" @bookmark="toggleBookmark" @withdraw="withdrawNote"></note-results>
+      </div>
+    </dialog>
+
     <div v-cloak v-if="showAccountModal"
       class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 fade-enter-active p-4">
       <div
@@ -1903,9 +2056,9 @@
                 :class="noteTab === 'public' ? 'border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'"
                 class="pb-2 px-4 text-sm transition flex items-center gap-1">
                 解题广场
-                <span v-if="publicNotes.length"
+                <span v-if="plaza.scope !== 'saved' && plaza.total"
                   class="bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{
-                  publicNotes.length }}</span>
+                  plaza.total }}</span>
               </button>
             </div>
 
@@ -1921,80 +2074,29 @@
               </div>
               <div
                 class="flex justify-between items-center mt-2 border-t border-amber-200/50 dark:border-amber-700/30 pt-2">
-                <label class="flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-400 cursor-pointer">
-                  <input type="checkbox" v-model="shareToPublic"
-                    class="rounded text-indigo-500 focus:ring-indigo-500 dark:bg-slate-700 dark:border-slate-600"
-                    :disabled="!currentUser" />
-                  <span :class="!currentUser ? 'opacity-50' : ''">分享到解题广场 (需登录)</span>
-                </label>
+                <button v-if="currentUser" @click="publishNote" :disabled="publicNoteBusy"
+                  class="text-xs font-bold text-indigo-700 dark:text-indigo-300 py-2 disabled:opacity-50">
+                  {{ publicNoteBusy ? '处理中…' : '发布到解题广场' }}
+                </button>
+                <span v-else class="text-xs text-slate-500 dark:text-slate-400">登录后可公开分享</span>
                 <button @click="saveNote"
-                  class="bg-amber-500 dark:bg-amber-600 hover:bg-amber-600 dark:hover:bg-amber-700 text-white text-xs px-3 py-1.5 rounded-lg transition shadow font-bold">
-                  {{ saveBtnText }}
+                  class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-3 py-2 rounded-lg transition shadow font-bold">
+                  保存私人笔记
                 </button>
               </div>
+              <button v-if="storageWarning && noteContent" @click="copyNote" class="mt-2 py-1 text-xs font-bold underline">复制笔记内容</button>
+              <p class="text-xs mt-2 text-slate-600 dark:text-slate-300">私人保存不会更新或撤回公开版。可在解题广场撤回自己的笔记。</p>
             </div>
 
             <!-- 解题广场区 -->
-            <div v-if="noteTab === 'public'"
-              class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3 min-h-[100px]">
-              <div v-if="isLoadingPublicNotes" class="h-full flex items-center justify-center py-4">
-                <span class="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
-                    </circle>
-                    <path class="opacity-75" fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                    </path>
-                  </svg>
-                  加载中...
-                </span>
+            <template v-if="noteTab === 'public'">
+              <div v-if="!currentUser" class="text-center py-6 text-sm text-slate-500">
+                登录后可以查看、收藏同学们的解析。
+                <button @click="openAuthModal('login')" class="font-bold text-emerald-600">点击登录</button>
               </div>
-              <div v-else-if="!currentUser" class="h-full flex flex-col items-center justify-center py-4">
-                <p class="text-sm text-slate-500 dark:text-slate-400 mb-2">登录后即可查看同学们的优质解析 🚀</p>
-                <button @click="openAuthModal('login')"
-                  class="text-xs bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-3 py-1.5 rounded-lg hover:bg-indigo-200 dark:hover:bg-indigo-900/50 transition font-bold">点击登录</button>
-              </div>
-              <div v-else-if="publicNotes.length === 0" class="h-full flex items-center justify-center py-4">
-                <span class="text-sm text-slate-500 dark:text-slate-400">还没有人分享笔记，快来抢沙发吧！🛋️</span>
-              </div>
-              <div v-else class="space-y-3 max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">
-                <div v-for="(pn, index) in publicNotes" :key="pn.id" v-show="showAllNotes || index < 3"
-                  class="bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-100 dark:border-slate-700 shadow-sm transition-colors">
-                  <div class="flex justify-between items-center mb-1.5">
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <span
-                          class="w-5 h-5 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white text-[10px]">{{
-                          (pn.display_name || '学').charAt(0) }}</span>
-                        {{ pn.display_name }}
-                      </span>
-                      <span class="text-[10px] text-slate-400">{{ new Date(pn.created_at).toLocaleDateString()
-                        }}</span>
-                    </div>
-                    <button @click.stop="toggleLike(pn)"
-                      class="flex items-center gap-1 px-2 py-1 rounded-full text-xs font-bold transition-colors"
-                      :class="pn.isLikedByMe ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-500' : 'bg-slate-50 dark:bg-slate-700 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600'">
-                      <svg class="w-3.5 h-3.5"
-                        :class="pn.isLikedByMe ? 'fill-current' : 'fill-none stroke-current stroke-2'"
-                        viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
-                        <path
-                          d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78v0z">
-                        </path>
-                      </svg>
-                      <span>{{ pn.likes > 0 ? pn.likes : '赞' }}</span>
-                    </button>
-                  </div>
-                  <div class="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">{{
-                    pn.content }}</div>
-                </div>
-                <div v-if="publicNotes.length > 3" class="text-center pt-1">
-                  <button @click="showAllNotes = !showAllNotes"
-                    class="text-xs text-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-400 font-bold transition">
-                    {{ showAllNotes ? '收起分享笔记 ▲' : `查看全部 ${publicNotes.length} 条笔记 ▼` }}
-                  </button>
-                </div>
-              </div>
-            </div>
+              <note-results v-else-if="plaza.scope !== 'saved'" :model="plaza" :public-notes="publicNotes" :loading="isLoadingPublicNotes" :busy="publicNoteBusy"
+        @filter="updatePlaza" @bookmarks="openBookmarks" @like="toggleLike" @bookmark="toggleBookmark" @withdraw="withdrawNote"></note-results>
+            </template>
           </div>
         </div>
       </div>
@@ -2121,6 +2223,7 @@
   <script src="src/keyboard-shortcuts.js?v=arrow-navigation"></script>
   <script src="src/question-tags.js"></script>
   <script src="src/user-data-security.js"></script>
+  <script src="src/progress-sync.js"></script>
   <script>
     QuizBoot.start(() => {
       const { createApp, ref, computed, onMounted, onUnmounted, nextTick, watch } = Vue;
@@ -2132,9 +2235,6 @@
         createEmptyProgress,
         migrateLegacyProgress,
         normalizeProgress,
-        mergePendingEdits,
-        readPendingEdits,
-        savePendingEdits,
         readProgress,
         removeProgress,
         validateNoteContent,
@@ -2175,6 +2275,13 @@
       }).catch(() => null);
 
       createApp({
+        components: {
+          NoteResults: {
+            template: "#note-results",
+            props: ["model", "publicNotes", "loading", "busy"],
+            emits: ["filter", "bookmarks", "like", "bookmark", "withdraw"],
+          },
+        },
         setup() {
           const knownQuestionIds = new Set(window.quizQuestionIds || [
             ...(window.QUESTIONS_DATA || []),
@@ -2291,7 +2398,7 @@
               <p class="mb-2">思政刷题助手现已上线，支持题目练习、智能刷题、进度同步和错题复习，帮助你更高效地备考。</p>
               <ul class="list-disc pl-5 space-y-1 mb-4">
                 <li><strong>顺序与标签组合</strong>：顺序或随机抽题可搭配错题、全网易错、星标、重点、难记标签。</li>
-                <li><strong>进度自动同步</strong>：登录后保存练习记录，多端继续学习。</li>
+                <li>登录后可<strong>同步错题次数、标记和已保存的私人笔记</strong>。切题前请先保存笔记。</li>
                 <li><strong>错题复习</strong>：自动整理薄弱题目，方便集中巩固。</li>
                 <li><strong>笔记与隐私</strong>：可记录解析笔记，数据说明见 <a href="privacy.html" target="_blank" class="text-blue-500 hover:underline">隐私与免责声明</a>。</li>
               </ul>
@@ -2391,11 +2498,14 @@
           const userProgress = ref(createEmptyProgress());
           const isAuthTransitioning = ref(false);
           let authTransitionVersion = 0;
-          let cloudReady = false;
-          let loadingProgress = false;
-          let pendingEdits = createEmptyProgress();
-          let editVersion = 0;
-          let progressWrite = null;
+          let progressSync = null;
+          const syncState = ref("synced");
+          const noteConflicts = ref({});
+          const storageWarning = ref(false);
+          const syncLabels = {
+            pending: "等待同步", syncing: "正在同步", offline: "暂时无法同步，将自动重试",
+            synced: "错题、标记和笔记已同步", conflict: "有笔记需要确认",
+          };
           const showAuth = ref(false);
           const authMode = ref("login");
           const authForm = ref({ email: "", password: "" });
@@ -2530,10 +2640,6 @@
             status.value = 'setup';
           };
 
-          const hasProgressData = (progress) =>
-            ["tags", "error_counts", "notes", "reported_questions"]
-              .some((key) => Object.keys(progress?.[key] || {}).length > 0);
-
           const resetIdentityBoundView = () => {
             status.value = "setup";
             queue.value = [];
@@ -2571,58 +2677,54 @@
             }
           };
 
-          const restoreCloudProgress = async () => {
-            const targetUserId = currentUser.value?.id;
-            if (!targetUserId || !supabaseClient || loadingProgress || cloudReady) return;
-            const transitionVersion = authTransitionVersion;
-            loadingProgress = true;
-            try {
-              const { data, error } = await progressRequest(signal => supabaseClient
-                .from("user_progress")
-                .select("progress_data")
-                .eq("user_id", targetUserId)
-                .abortSignal(signal)
-                .maybeSingle());
-              if (error) throw error;
-              if (transitionVersion !== authTransitionVersion || currentUser.value?.id !== targetUserId) return;
-
-              if (data?.progress_data) {
-                userProgress.value = mergePendingEdits(data.progress_data, pendingEdits, knownQuestionIds);
-                writeProgress(localStorage, targetUserId, userProgress.value);
-                mergeProgressToQuestions();
-              }
-              cloudReady = true;
-              if (hasProgressData(pendingEdits) || (!data?.progress_data && hasProgressData(userProgress.value))) {
-                await syncProgressNow(targetUserId, userProgress.value);
-              }
-            } catch {
-              if (transitionVersion === authTransitionVersion) {
-                showToast("云端进度暂时不可用，已切换到当前账号的本地进度。", "warning");
-              }
-            } finally {
-              if (transitionVersion === authTransitionVersion) loadingProgress = false;
-            }
+          const restoreCloudProgress = () => {
+            return progressSync?.refresh();
           };
 
           const applyAuthSession = async (session) => {
-            authTransitionVersion++;
-            cancelPendingSync();
+            const version = ++authTransitionVersion;
+            progressSync?.close();
+            progressSync = null;
+            noteConflicts.value = {};
             isAuthTransitioning.value = true;
-            cloudReady = false;
-            loadingProgress = false;
             const targetUserId = session?.user?.id || null;
             try {
               currentUser.value = session?.user || null;
-              pendingEdits = targetUserId
-                ? readPendingEdits(localStorage, targetUserId, knownQuestionIds)
-                : createEmptyProgress();
               userProgress.value = readProgress(localStorage, targetUserId);
               mergeProgressToQuestions();
               resetIdentityBoundView();
+              if (!targetUserId || !supabaseClient) return;
+              progressSync = ProgressSync.create({
+                owner: targetUserId, storage: localStorage, ids: knownQuestionIds, initial: userProgress.value,
+                async request(params) {
+                  if (version !== authTransitionVersion || !canSyncProgress(targetUserId, currentUser.value?.id)) {
+                    throw Error("Account changed");
+                  }
+                  const { data, error } = await progressRequest(signal =>
+                    supabaseClient.rpc("apply_progress_operations", params).abortSignal(signal));
+                  if (error) throw error;
+                  return data;
+                },
+                replace(doc) {
+                  userProgress.value = doc;
+                  if (!writeProgress(localStorage, targetUserId, doc)) storageWarning.value = true;
+                  mergeProgressToQuestions();
+                  // A background read can update an untouched editor, never a draft.
+                  if (noteContent.value === noteBase) {
+                    noteBase = currentQuestion.value.note || "";
+                    noteContent.value = noteBase;
+                  }
+                },
+                status(state, conflicts) {
+                  syncState.value = state;
+                  noteConflicts.value = conflicts;
+                  if (localStorage.temporary) storageWarning.value = true;
+                },
+              });
             } finally {
               isAuthTransitioning.value = false;
             }
-            if (targetUserId) await restoreCloudProgress();
+            await restoreCloudProgress();
           };
 
           onMounted(async () => {
@@ -2634,7 +2736,7 @@
             // 初步渲染已经可以解除全局等待，提升体验感受
             isGlobalLoading.value = false;
 
-            if (localStorage.temporary) showToast("浏览器存储不可用，本次练习仅临时保存。", "warning");
+            storageWarning.value = localStorage.temporary;
             const client = await accountReady;
             if (!client) return;
 
@@ -2800,6 +2902,8 @@
               });
               if (error) throw error;
 
+              progressSync?.close();
+              ProgressSync.clear(localStorage, deletedUserId);
               removeProgress(localStorage, deletedUserId);
               for (const slot of Object.values(slots)) slot.close();
               QuizSession.clear(localStorage, deletedUserId);
@@ -2935,10 +3039,11 @@
           // 笔记相关
           const showNote = ref(false);
           const noteContent = ref("");
+          let noteBase = "";
           const noteCharacterCount = computed(() => countCodePoints(noteContent.value));
-          const saveBtnText = ref("保存笔记");
+          const publicNoteBusy = ref(false);
+          let publicNoteRead = 0;
           const noteTab = ref('private');
-          const shareToPublic = ref(false);
           const publicNotes = ref([]);
           const isLoadingPublicNotes = ref(false);
 
@@ -2946,8 +3051,6 @@
           const stats = ref({ correct: 0, wrong: 0 });
           const attempts = ref({});
 
-          let syncTimeout = null;
-          let syncTargetUserId = null;
           const QUIZ_HISTORY_STATE_KEY = "maogaiQuizStatus";
           let quizHistoryDepth = 0;
           let quizHistoryEpoch = 0;
@@ -3030,96 +3133,62 @@
             replaceQuizHistory("setup", 0);
           };
 
-          const cancelPendingSync = () => {
-            if (syncTimeout) clearTimeout(syncTimeout);
-            syncTimeout = null;
-            syncTargetUserId = null;
-          };
-
-          const syncProgressNow = async (expectedUserId, progress) => {
-            // Avoid an older, slower full-row update landing after the next one.
-            const version = authTransitionVersion;
-            const edit = editVersion;
-            while (progressWrite) {
-              await progressWrite.catch(() => {});
-              if (version !== authTransitionVersion || edit !== editVersion) return false;
-            }
-            if (!supabaseClient || !cloudReady || !canSyncProgress(expectedUserId, currentUser.value?.id)) {
-              return false;
-            }
-            try {
-              progressWrite = progressRequest(signal => supabaseClient.from("user_progress").upsert(
-                {
-                  user_id: expectedUserId,
-                  progress_data: normalizeProgress(progress, knownQuestionIds),
-                  updated_at: new Date().toISOString(),
-                },
-                { onConflict: "user_id" },
-              ).abortSignal(signal));
-              const { error } = await progressWrite;
-              if (error) throw error;
-              if (version !== authTransitionVersion || edit !== editVersion) return false;
-              pendingEdits = createEmptyProgress();
-              savePendingEdits(localStorage, expectedUserId, null);
-              return true;
-            } catch (error) {
-              if (version === authTransitionVersion) cloudReady = false;
-              throw error;
-            } finally {
-              progressWrite = null;
-            }
-          };
-
           const saveProgress = (field, id, tag) => {
             const progress = userProgress.value;
             progress.last_updated = Date.now();
-            const activeUserId = currentUser.value?.id || null;
-            writeProgress(localStorage, activeUserId, progress);
+            const owner = currentUser.value?.id || null;
+            if (owner && progressSync && !isAuthTransitioning.value) {
+              if (field === "tags") progressSync.record({ kind: "tag", id, field: tag, value: progress.tags[id][tag] });
+              if (field === "notes") progressSync.record({ kind: "note", id, value: progress.notes[id], base: noteBase });
+              if (field === "error_counts") progressSync.record({ kind: "error", id });
+              if (field === "reported_questions") progressSync.record({ kind: "reported", id });
+            }
+            const saved = writeProgress(localStorage, owner, progress);
+            if (!saved || localStorage.temporary) storageWarning.value = true;
+            return saved;
+          };
 
-            if (activeUserId && supabaseClient && !isAuthTransitioning.value) {
-              editVersion++;
-              if (field === "tags") {
-                pendingEdits.tags[id] = { ...pendingEdits.tags[id], [tag]: progress.tags[id][tag] };
-              } else {
-                pendingEdits[field][id] = progress[field][id];
-              }
-              pendingEdits.last_updated = progress.last_updated;
-              savePendingEdits(localStorage, activeUserId, pendingEdits);
-              if (!cloudReady) {
-                restoreCloudProgress();
-                return;
-              }
-              cancelPendingSync();
-              syncTargetUserId = activeUserId;
-              syncTimeout = setTimeout(async () => {
-                const expectedUserId = syncTargetUserId;
-                syncTimeout = null;
-                syncTargetUserId = null;
-                try {
-                  if (await syncProgressNow(expectedUserId, userProgress.value)) {
-                    console.log("☁️ 进度已同步至云端");
-                  }
-                } catch (e) {
-                  console.error("云端同步异常:", e);
-                }
-              }, 1500);
+          const retryStorage = () => {
+            storageWarning.value = !localStorage.retry();
+            if (storageWarning.value) showToast("本机仍无法保存，请检查存储权限或可用空间。", "warning");
+            else showToast("本机存储已恢复。", "success");
+          };
+
+          const copyNote = async () => {
+            try {
+              await navigator.clipboard.writeText(noteContent.value);
+              showToast("已复制笔记内容。", "success");
+            } catch {
+              showToast("无法访问剪贴板，请在输入框中选中笔记并复制。", "warning");
             }
           };
 
-          const flushSync = () => {
-            if (!syncTimeout || !syncTargetUserId) return;
-            const expectedUserId = syncTargetUserId;
-            cancelPendingSync();
-            syncProgressNow(expectedUserId, userProgress.value).catch((error) => {
-              console.error("立即同步失败:", error);
-            });
+          const resolveNote = (id, keepLocal) => {
+            if (!progressSync || isAuthTransitioning.value || syncState.value === "syncing") return;
+            if (!window.confirm(keepLocal ? "用本机保存的笔记替换云端版？" : "放弃本机保存的笔记，采用云端版？")) return;
+            const local = userProgress.value.notes[id] || "";
+            if (!keepLocal) {
+              userProgress.value.notes[id] = noteConflicts.value[id];
+              writeProgress(localStorage, currentUser.value.id, userProgress.value);
+              mergeProgressToQuestions();
+              if (currentQuestion.value.id === id && noteContent.value === noteBase) {
+                noteBase = noteConflicts.value[id];
+                noteContent.value = noteBase;
+              }
+            }
+            progressSync.resolve(id, keepLocal, local);
           };
 
+          const flushSync = () => progressSync?.flush();
+          const onVisibility = () => document.hidden ? flushSync() : restoreCloudProgress();
           onMounted(() => {
-            document.addEventListener("visibilitychange", () => {
-              if (document.visibilityState === "hidden") flushSync();
-            });
-            window.addEventListener("beforeunload", flushSync);
+            document.addEventListener("visibilitychange", onVisibility);
+            window.addEventListener("pagehide", flushSync);
+          });
+          onUnmounted(() => {
+            progressSync?.close();
+            document.removeEventListener("visibilitychange", onVisibility);
+            window.removeEventListener("pagehide", flushSync);
           });
 
           onMounted(() => {
@@ -3463,11 +3532,13 @@
             showErrorCount.value = false;
             showNote.value = false;
             noteTab.value = 'private'; // 修复背题模式下广场空白的Bug：切题时重置为私有笔记，确保下次点开广场能触发请求
-            noteContent.value = currentQuestion.value.note || "";
-            saveBtnText.value = "保存笔记";
-            shareToPublic.value = false;
+            noteBase = currentQuestion.value.note || "";
+            noteContent.value = noteBase;
+            publicNoteRead++;
+            publicNoteBusy.value = false;
+            isLoadingPublicNotes.value = false;
             publicNotes.value = [];
-            showAllNotes.value = false;
+            plaza.value = newPlaza();
             nextTick(() => {
               if (textarea.value) textarea.value.style.height = "auto";
             });
@@ -3496,11 +3567,14 @@
             subjectiveStatus.value = attempt.subjectiveStatus || "pending";
             showErrorCount.value = false;
             showNote.value = isMemorizeMode.value || false;
-            noteContent.value = currentQuestion.value.note || "";
-            saveBtnText.value = "保存笔记";
-            shareToPublic.value = false;
+            noteTab.value = "private";
+            noteBase = currentQuestion.value.note || "";
+            noteContent.value = noteBase;
+            publicNoteRead++;
+            publicNoteBusy.value = false;
+            isLoadingPublicNotes.value = false;
             publicNotes.value = [];
-            showAllNotes.value = false;
+            plaza.value = newPlaza();
             nextTick(() => {
               if (textarea.value) textarea.value.style.height = "auto";
             });
@@ -3864,6 +3938,7 @@
             showAnswerSheet.value ||
             showAuth.value ||
             showAccountModal.value ||
+            plaza.value.scope === "saved" ||
             showUserMenu.value;
 
           const handleQuizKeydown = (event) => {
@@ -4305,93 +4380,156 @@
             }
           };
 
-          const saveNote = async () => {
-            if (isAuthTransitioning.value) return;
+          const saveNote = () => {
             const q = currentQuestion.value;
-            if (!q?.id) {
-              saveBtnText.value = "保存失败";
-              return;
-            }
-
-            const privateValidation = validateNoteContent(noteContent.value, { public: false });
-            if (!privateValidation.ok) {
-              showToast(privateValidation.message, "error");
-              return;
-            }
-            if (shareToPublic.value) {
-              const publicValidation = validateNoteContent(noteContent.value, { public: true });
-              if (!publicValidation.ok) {
-                showToast(publicValidation.message, "error");
-                return;
-              }
-            }
-
-            saveBtnText.value = "保存中...";
+            if (!q?.id || isAuthTransitioning.value) return;
+            const validation = validateNoteContent(noteContent.value);
+            if (!validation.ok) return showToast(validation.message, "error");
+            if (q.note && !noteContent.value.trim() && !window.confirm("确定清空这道题的私人笔记？")) return;
             q.note = noteContent.value;
             userProgress.value.notes[q.id] = noteContent.value;
-            saveProgress("notes", q.id);
-
-            if (shareToPublic.value && currentUser.value && supabaseClient) {
-              try {
-                const { error } = await supabaseClient.rpc('upsert_public_note', {
-                  p_question_id: q.id,
-                  p_content: noteContent.value
-                });
-                if (error) throw error;
-              } catch (error) {
-                console.error("发布公开笔记失败:", error);
-                saveBtnText.value = "私人笔记已保存";
-                showToast("私人笔记已保存，但公开分享失败。", "warning");
-                return;
-              }
-            }
-
-            saveBtnText.value = "✅ 已保存";
-            setTimeout(() => {
-              saveBtnText.value = "保存笔记";
-            }, 2000);
+            const saved = saveProgress("notes", q.id);
+            noteBase = q.note;
+            if (saved && !localStorage.temporary) showToast("私人笔记已在本机保存。", "success");
+            else showToast("本机保存失败，请复制笔记，避免刷新丢失。", "warning");
           };
 
-          const showAllNotes = ref(false);
+          const changePublication = async (action, params) => {
+            if (!currentUser.value || !supabaseClient || isAuthTransitioning.value || publicNoteBusy.value) return;
+            const read = ++publicNoteRead;
+            publicNoteBusy.value = true;
+            isLoadingPublicNotes.value = false;
+            try {
+              const { data, error } = await progressRequest(signal => action === "withdraw"
+                ? supabaseClient.rpc('withdraw_public_note', params).abortSignal(signal)
+                : supabaseClient.rpc('upsert_public_note', params).abortSignal(signal));
+              if (read !== publicNoteRead) return;
+              if (error) throw error;
+              if (action === "withdraw" && data === false) {
+                showToast("没有找到可撤回的公开版，已重新读取广场。", "info");
+              } else {
+                showToast(action === "withdraw" ? "已撤回公开版，私人笔记未更改。" : "已发布到解题广场。", "success");
+              }
+              publicNoteBusy.value = false;
+              if (noteTab.value === "public") fetchPublicNotes();
+            } catch {
+              if (read === publicNoteRead) showToast("未能确认操作结果，请重新查看解题广场。", "warning");
+            } finally {
+              if (read === publicNoteRead) publicNoteBusy.value = false;
+            }
+          };
+
+          const publishNote = () => {
+            if (!currentUser.value || !currentQuestion.value.id) return;
+            const content = noteContent.value.trim();
+            const validation = validateNoteContent(content, { public: true });
+            if (!validation.ok) return showToast(validation.message, "error");
+            if (!window.confirm("将以下文字发布给其他用户，并替换本题已有公开版？私人笔记不会同步保存。\n\n" + content)) return;
+            return changePublication("publish", { p_question_id: currentQuestion.value.id, p_content: content });
+          };
+
+          const withdrawNote = note => {
+            if (!note.isMine || note.question_id !== currentQuestion.value.id) return;
+            if (!window.confirm("撤回这条公开笔记及其点赞和收藏？私人笔记将保留。")) return;
+            return changePublication("withdraw", { p_note_id: note.id });
+          };
+
+          const newPlaza = (scope = "question") => {
+            return { scope, sort: scope === "saved" ? "latest" : "popular", search: "", draft: "",
+              total: 0, page: 1, pages: 1, error: false, message: "" };
+          };
+          const plaza = ref(newPlaza());
+          const bookmarkDialog = ref(null);
+          const noteQuestions = new Map([...(window.QUESTIONS_DATA || []), ...(window.MAYUAN_QUESTIONS_DATA || [])]
+            .map(q => [q.id, q.question_content]));
 
           const fetchPublicNotes = async () => {
-            if (isAuthTransitioning.value) return;
+            if (isAuthTransitioning.value || publicNoteBusy.value) return;
+            const model = plaza.value;
+            const read = ++publicNoteRead;
             const requestVersion = authTransitionVersion;
-            const q = currentQuestion.value;
-            if (!q || !q.id || !supabaseClient) return;
-            if (!currentUser.value) {
-              publicNotes.value = [];
-              return;
-            }
-
+            const qid = currentQuestion.value?.id;
+            const current = () => read === publicNoteRead && requestVersion === authTransitionVersion &&
+              model === plaza.value && currentQuestion.value?.id === qid;
+            publicNotes.value = [];
+            if (!currentUser.value || !supabaseClient || (!qid && model.scope !== "saved")) return;
             isLoadingPublicNotes.value = true;
+            model.error = false;
+            model.message = "";
             try {
-              const { data, error } = await supabaseClient.rpc('get_public_notes', {
-                p_question_id: q.id
-              });
-              if (requestVersion !== authTransitionVersion || currentQuestion.value.id !== q.id) return;
+              const { data, error } = await progressRequest(signal =>
+                supabaseClient.rpc('browse_public_notes', {
+                  p_question_id: model.scope === "saved" ? null : qid,
+                  p_search: model.search, p_sort: model.sort, p_scope: model.scope, p_page: model.page,
+                }).abortSignal(signal));
+              if (!current()) return;
               if (error) throw error;
-
-              publicNotes.value = (data || []).map(note => ({
-                id: note.id,
-                question_id: note.question_id,
-                display_name: note.display_name,
-                content: note.content,
-                created_at: note.created_at,
-                likes: note.likes || 0,
-                isMine: Boolean(note.is_mine),
-                isLikedByMe: Boolean(note.is_liked_by_me)
-              }));
-
-              shareToPublic.value = publicNotes.value.some(note => note.isMine);
-            } catch (err) {
-              if (requestVersion !== authTransitionVersion || currentQuestion.value.id !== q.id) return;
-              console.error("加载公开笔记失败:", err);
-              showToast("公开笔记加载失败，请稍后重试。", "error");
-            } finally {
-              if (requestVersion === authTransitionVersion && currentQuestion.value.id === q.id) {
-                isLoadingPublicNotes.value = false;
+              model.total = data.total;
+              model.pages = Math.max(1, Math.ceil(data.total / 3));
+              if (model.page > model.pages) {
+                model.page = model.pages;
+                return fetchPublicNotes();
               }
+              publicNotes.value = data.items.map(note => ({
+                id: note.id, question_id: note.question_id,
+                question: noteQuestions.get(note.question_id) || note.question_id,
+                display_name: note.display_name, content: note.content, created_at: note.created_at,
+                likes: note.likes || 0, isMine: Boolean(note.is_mine),
+                isLikedByMe: Boolean(note.is_liked_by_me), isSaved: Boolean(note.is_saved),
+              }));
+            } catch {
+              if (current()) model.error = true;
+            } finally {
+              if (current()) isLoadingPublicNotes.value = false;
+            }
+          };
+
+          const updatePlaza = async (options) => {
+            if (publicNoteBusy.value) return;
+            Object.assign(plaza.value, { page: 1 }, options);
+            const model = plaza.value;
+            await fetchPublicNotes();
+            await nextTick();
+            if (plaza.value !== model || isLoadingPublicNotes.value) return;
+            if (bookmarkDialog.value) bookmarkDialog.value.scrollTop = 0;
+            else if (options.page) document.querySelector(".plaza")?.scrollIntoView({ block: "start" });
+          };
+
+          const openBookmarks = () => {
+            if (isAuthTransitioning.value || !currentUser.value || publicNoteBusy.value || plaza.value.scope === "saved") return;
+            showUserMenu.value = false;
+            plaza.value = { ...newPlaza("saved"), previous: plaza.value };
+            nextTick(() => bookmarkDialog.value?.showModal());
+            fetchPublicNotes();
+          };
+
+          const closeBookmarks = () => {
+            if (plaza.value.scope !== "saved") return;
+            publicNoteRead++;
+            publicNotes.value = [];
+            isLoadingPublicNotes.value = false;
+            plaza.value = plaza.value.previous;
+            if (showNote.value && noteTab.value === "public") fetchPublicNotes();
+          };
+
+          const toggleBookmark = async (note) => {
+            if (note.saving || !currentUser.value || !supabaseClient || isAuthTransitioning.value) return;
+            const model = plaza.value;
+            note.saving = true;
+            model.message = "";
+            try {
+              const { data, error } = await progressRequest(signal =>
+                supabaseClient.rpc('set_note_bookmark', { p_note_id: note.id, p_saved: !note.isSaved }).abortSignal(signal));
+              if (error || typeof data !== "boolean") throw error;
+              note.isSaved = data;
+              const active = plaza.value;
+              // A reader may open or close the collection while the request is in flight.
+              if (active.scope === "saved" && (active === model || active.previous === model)) await fetchPublicNotes();
+              else if (model.previous === active && noteTab.value === "public") await fetchPublicNotes();
+            } catch {
+              model.message = "未能确认收藏状态，请刷新后重试。";
+            } finally {
+              note.saving = false;
             }
           };
 
@@ -4401,6 +4539,10 @@
               return;
             }
 
+            if (note.liking || isAuthTransitioning.value) return;
+            const model = plaza.value;
+            model.message = "";
+            note.liking = true;
             // 乐观更新 UI
             const originalLiked = note.isLikedByMe;
             const originalLikes = note.likes;
@@ -4421,7 +4563,9 @@
               // 发生错误，回滚 UI 状态
               note.isLikedByMe = originalLiked;
               note.likes = originalLikes;
-              alert("点赞失败，请稍后重试");
+              model.message = "点赞失败，请稍后重试。";
+            } finally {
+              note.liking = false;
             }
           };
 
@@ -4853,12 +4997,13 @@
             noteCharacterCount,
             MAX_NOTE_LENGTH,
             saveNote,
-            saveBtnText,
+            publishNote,
+            withdrawNote,
+            publicNoteBusy,
             toggleTag,
             noteTab,
-            shareToPublic,
             publicNotes,
-            showAllNotes,
+            plaza, updatePlaza, openBookmarks, closeBookmarks, bookmarkDialog, toggleBookmark,
             isLoadingPublicNotes,
             toggleLike,
             toggleNoteArea,
@@ -4896,6 +5041,8 @@
 
             // 暴露认证相关的变量和方法给模板
             currentUser,
+            retryStorage, copyNote,
+            userProgress, storageWarning, syncState, syncLabels, noteConflicts, resolveNote, restoreCloudProgress,
             isAuthTransitioning,
             showAuth,
             authMode,

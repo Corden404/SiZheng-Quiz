@@ -123,6 +123,23 @@
     const fallback = new Map();
     return {
       temporary: false,
+      retry() {
+        this.temporary = false;
+        // Replay failed writes and removals only, keeping failures in memory.
+        for (const [key, value] of [...fallback]) {
+          if (value === null) this.removeItem(key);
+          else this.setItem(key, value);
+        }
+        this.keys();
+        return !this.temporary;
+      },
+      keys() {
+        const result = new Set(fallback.keys());
+        try {
+          for (let i = 0; i < window.localStorage.length; ++i) result.add(window.localStorage.key(i));
+        } catch { this.temporary = true; }
+        return [...result].filter(key => typeof key === "string" && fallback.get(key) !== null);
+      },
       getItem(key) {
         if (fallback.has(key)) return fallback.get(key);
         try { return window.localStorage.getItem(key); }
@@ -132,9 +149,11 @@
         try {
           window.localStorage.setItem(key, value);
           fallback.delete(key);
+          return true;
         } catch {
           this.temporary = true;
           fallback.set(key, String(value));
+          return false;
         }
       },
       removeItem(key) {

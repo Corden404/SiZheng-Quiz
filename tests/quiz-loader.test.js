@@ -228,3 +228,26 @@ test("inaccessible browser storage falls back to current-page memory", async () 
   assert.equal(storage.getItem("theme"), null);
   assert.ok(storage.temporary);
 });
+
+test("quota failures are visible until a manual retry actually persists the edits", async () => {
+  const s = fixture();
+  await s.ready;
+  const disk = new Map();
+  let full = true;
+  s.window.localStorage = {
+    getItem: key => disk.get(key) ?? null,
+    setItem(key, value) {
+      if (full) throw Error("QuotaExceededError");
+      disk.set(key, value);
+    },
+  };
+  const storage = s.window.QuizBoot.storage();
+  assert.equal(storage.setItem("note", "draft"), false);
+  assert.equal(storage.retry(), false);
+  assert.equal(storage.getItem("note"), "draft");
+  assert.equal(disk.size, 0);
+  full = false;
+  assert.equal(storage.retry(), true);
+  assert.equal(disk.get("note"), "draft");
+  assert.equal(storage.temporary, false);
+});

@@ -15,13 +15,12 @@ function source(name) {
 
 function app() {
   const ref = value => ({ value });
-  const state = { ...security, authTransitionVersion: 0, quizHistoryEpoch: 0,
-    cloudReady: false, loadingProgress: false, editVersion: 0, progressWrite: null, AbortController,
-    knownQuestionIds: new Set(["q1"]), pendingEdits: security.createEmptyProgress(),
-    hasProgressData: p => ["notes", "tags", "error_counts"].some(k => Object.keys(p[k]).length),
+  const state = { ...security, publicNoteRead: 0, authTransitionVersion: 0, quizHistoryEpoch: 0,
+    ProgressSync: require("../src/progress-sync.js"), progressSync: null, noteBase: "", AbortController,
+    knownQuestionIds: new Set(["q1"]), noteQuestions: new Map([["q1", "Question"]]),
     setTimeout(fn, ms) { state.timeout = { fn, ms }; }, clearTimeout() {},
     quizHistoryDepth: 2, questionTouchStart: { x: 1 }, questionCardAnimationTimer: 123,
-    localStorage: { getItem: () => null }, cancelPendingSync() {}, mergeProgressToQuestions() {},
+    localStorage: { getItem: () => null, keys: () => [] }, mergeProgressToQuestions() {},
     replaceQuizHistory: (status, depth) => { state.history = { status, depth }; },
     nextTick: fn => fn(), showToast() {}, console: { log() {}, error() {} },
     window: { clearTimeout: () => { state.timerCleared = true; } },
@@ -30,14 +29,14 @@ function app() {
     scrollQuizPageToTop() {}, pushQuizHistory() {},
   };
   const initial = {
-    status: "quiz", queue: [{ id: "q1", chapter: "one", type: "choice" }], currentIndex: 0,
+    storageWarning: false, noteConflicts: {}, syncState: "", status: "quiz", queue: [{ id: "q1", chapter: "one", type: "choice" }], currentIndex: 0,
     currentUser: { id: "a" }, userProgress: security.createEmptyProgress(), isAuthTransitioning: false,
     attempts: { q1: { graded: true } }, stats: { correct: 7, wrong: 2 }, isMemorizeMode: true,
     isStartingQuiz: false, pendingRound: null, showAnswerSheet: true, showExportModal: true, isLoadingPublicNotes: true,
     userSelection: ["A"], userInputText: "private answer", hasSubmitted: true, isCorrect: true,
     subjectiveStatus: "correct", showErrorCount: true, showNote: true, noteTab: "public",
-    noteContent: "private note", shareToPublic: true, publicNotes: [{ content: "old" }],
-    showAllNotes: true, saveBtnText: "saved", textarea: null,
+    noteContent: "private note", publicNoteBusy: false, publicNotes: [{ content: "old" }],
+    plaza: { scope: "question", page: 1, search: "", sort: "popular" }, textarea: null,
     questionCardOffsetX: 40, questionCardTransitionMs: 220, questionCardViewportMinHeight: "400px",
     isQuestionCardAnimating: true, allQuestions: [{ id: "q1", chapter: "one", type: "choice" }],
     selectedChapters: ["one"], selectedTypes: ["choice"], selectedQuestionTags: ["global_mistake"],
@@ -47,8 +46,8 @@ function app() {
   state.currentQuestion = { get value() { return state.queue.value[state.currentIndex.value] || {}; } };
   const names = ["resetIdentityBoundView", "resetQuestionState", "resetQuestionCardMotion",
     "clearQuestionCardAnimationTimer", "applyAuthSession", "logout", "startQuiz",
-    "progressRequest", "restoreCloudProgress", "syncProgressNow", "saveProgress",
-    "fetchPublicNotes", "reportToGlobalStats", "selectOption", "nextQuestion", "handleQuizHistoryPop"];
+    "progressRequest", "restoreCloudProgress", "saveProgress",
+    "saveNote", "publishNote", "changePublication", "withdrawNote", "newPlaza", "fetchPublicNotes", "toggleBookmark", "reportToGlobalStats", "selectOption", "nextQuestion", "handleQuizHistoryPop"];
   vm.createContext(state);
   vm.runInContext(names.map(source).join("\n") + `\nglobalThis.api = { ${names.join(",")} };`, state);
   return state;
@@ -61,7 +60,7 @@ test("logout clears the whole quiz session before another identity can use it", 
   assert.equal(s.status.value, "setup");
   for (const name of ["queue", "userSelection", "publicNotes"]) assert.equal(s[name].value.length, 0, name);
   for (const name of ["userInputText", "noteContent", "questionCardViewportMinHeight"]) assert.equal(s[name].value, "", name);
-  for (const name of ["showAnswerSheet", "showExportModal", "hasSubmitted", "isCorrect", "isMemorizeMode", "showNote", "shareToPublic", "isQuestionCardAnimating"]) assert.equal(s[name].value, false, name);
+  for (const name of ["showAnswerSheet", "showExportModal", "hasSubmitted", "isCorrect", "isMemorizeMode", "showNote", "publicNoteBusy", "isQuestionCardAnimating"]) assert.equal(s[name].value, false, name);
   assert.equal(s.subjectiveStatus.value, "pending");
   assert.equal(s.stats.value.correct + s.stats.value.wrong, 0);
   assert.equal(Object.keys(s.attempts.value).length, 0);
@@ -89,13 +88,48 @@ test("a pending global-mistake lookup cannot restart the previous user's quiz", 
 test("late public-note results cannot restore the previous identity's view", async () => {
   const s = app();
   let resolve;
-  s.supabaseClient.rpc = () => new Promise(done => { resolve = done; });
+  s.supabaseClient.rpc = () => ({ abortSignal: () => new Promise(done => { resolve = done; }) });
   const fetch = s.api.fetchPublicNotes();
   await s.api.logout();
-  resolve({ data: [{ id: "note", content: "old", is_mine: true }], error: null });
+  resolve({ data: {total: 1, items: [{ id: "note", content: "old", is_mine: true }]}, error: null });
   await fetch;
   assert.equal(s.publicNotes.value.length, 0);
-  assert.equal(s.shareToPublic.value, false);
+  assert.equal(s.publicNoteBusy.value, false);
+});
+
+test("a delayed publication lookup cannot turn private save into publication", async () => {
+  const s = app();
+  let release;
+  const calls = [];
+  s.supabaseClient.rpc = name => {
+    calls.push(name);
+    return { abortSignal: () => new Promise(resolve => { release = resolve; }) };
+  };
+  const pending = s.api.fetchPublicNotes();
+  s.noteTab.value = "private";
+  s.noteContent.value = "only me";
+  release({ data: { total: 1, items: [{ id: "n", question_id: "q1", content: "old", is_mine: true }] } });
+  await pending;
+  s.localStorage.setItem = () => {};
+  s.api.saveNote();
+  assert.equal(s.userProgress.value.notes.q1, "only me");
+  assert.deepEqual(calls, ["browse_public_notes"]);
+  assert.doesNotMatch(html, /shareToPublic/);
+  s.window.confirm = () => false;
+  s.api.publishNote();
+  assert.deepEqual(calls, ["browse_public_notes"]);
+  s.window.confirm = () => true;
+  s.supabaseClient.rpc = (name, params) => {
+    calls.push([name, { ...params }]);
+    return { abortSignal: async () => ({ error: null }) };
+  };
+  await s.api.publishNote();
+  await s.api.withdrawNote(s.publicNotes.value[0]);
+  assert.deepEqual(calls.slice(1), [
+    ["upsert_public_note", { p_question_id: "q1", p_content: "only me" }],
+    ["withdraw_public_note", { p_note_id: "n" }],
+  ]);
+  assert.equal(s.userProgress.value.notes.q1, "only me");
 });
 
 test("late statistics results cannot mark progress under the next identity", async () => {
@@ -119,18 +153,19 @@ test("quiz interactions are blocked while authentication changes", () => {
   assert.match(html, /:inert="isAuthTransitioning"/);
 });
 
-test("a hung progress request leaves practice usable and cannot write stale data", async () => {
-  const s = app();
-  let signal, finishRead, writes = 0;
-  const saved = new Map();
+test("slow reads time out without dropping edits and a new account cannot receive a late response", async () => {
+  const s = app(), saved = new Map(), calls = [];
+  let finish, signal;
   s.localStorage = {
-    getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k),
+    keys: () => [...saved.keys()], getItem: k => saved.get(k) ?? null,
+    setItem: (k, v) => saved.set(k, v), removeItem: k => saved.delete(k),
   };
-  s.supabaseClient.from = () => ({
-    select() { return this; }, eq() { return this; },
-    abortSignal(value) { signal = value; return this; },
-    maybeSingle: () => new Promise(resolve => { finishRead = resolve; }),
-    upsert() { writes++; return this; },
+  s.supabaseClient.rpc = (name, params) => ({
+    abortSignal(value) {
+      calls.push(params);
+      signal = value;
+      return new Promise(resolve => { finish = resolve; });
+    },
   });
   const restoring = s.api.applyAuthSession({ user: { id: "a" } });
   assert.equal(s.isAuthTransitioning.value, false);
@@ -141,42 +176,66 @@ test("a hung progress request leaves practice usable and cannot write stale data
   s.timeout.fn();
   await restoring;
   assert.ok(signal.aborted);
-  finishRead({ data: { progress_data: { notes: { q1: "old" } } } });
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(s.status.value, "quiz");
+  assert.equal(s.syncState.value, "offline");
   assert.equal(s.userProgress.value.notes.q1, "new");
-  assert.equal(s.readPendingEdits(s.localStorage, "a", s.knownQuestionIds).notes.q1, "new");
-  assert.equal(writes, 0);
   const retry = s.api.restoreCloudProgress();
-  finishRead({ data: { progress_data: { notes: { q1: "old" }, tags: { q1: { tag_key: true } } } } });
+  assert.equal(calls[1].p_operations[0].value, "new");
+  await s.api.logout();
+  finish({ data: { revision: 1, conflicts: {}, progress_data: { notes: { q1: "old" } } } });
   await retry;
-  assert.equal(s.status.value, "quiz");
-  assert.equal(s.userProgress.value.notes.q1, "new");
-  assert.equal(s.userProgress.value.tags.q1.tag_key, true);
-  assert.equal(writes, 1);
-  assert.equal(s.readPendingEdits(s.localStorage, "a", s.knownQuestionIds).notes.q1, undefined);
+  assert.equal(s.userProgress.value.notes.q1, undefined);
+  assert.ok([...saved.keys()].some(k => k.includes("a:op:")));
 });
 
-test("overlapping edits serialize cloud writes without clearing newer pending changes", async () => {
+test("late progress populates an untouched note editor but never replaces a draft", async () => {
+  for (const draft of ["", "draft"]) {
+    const s = app();
+    let finish;
+    s.supabaseClient.rpc = () => ({ abortSignal: () => new Promise(resolve => { finish = resolve; }) });
+    s.mergeProgressToQuestions = () => security.applyQuestionProgress(s.queue.value, s.userProgress.value);
+    s.localStorage.setItem = () => {};
+    const restoring = s.api.applyAuthSession({ user: { id: "a" } });
+    s.queue.value = [{ id: "q1" }];
+    s.noteContent.value = draft;
+    finish({ data: { revision: 1, conflicts: {}, progress_data: { notes: { q1: "cloud" } } } });
+    await restoring;
+    assert.equal(s.noteContent.value, draft || "cloud");
+    s.progressSync.close();
+  }
+});
+
+test("plaza ignores a slower page after changing the search", async () => {
   const s = app();
-  const writes = [], complete = [];
-  s.cloudReady = true;
-  let cleared = 0;
-  s.localStorage.removeItem = () => { cleared++; };
-  s.supabaseClient.from = () => ({
-    upsert(row) { writes.push(row.progress_data.notes.q1); return this; },
-    abortSignal() { return new Promise(resolve => complete.push(resolve)); },
+  const requests = [];
+  s.supabaseClient.rpc = (name, params) => ({
+    abortSignal: () => new Promise(resolve => requests.push({ name, params, resolve })),
   });
-  const first = s.api.syncProgressNow("a", { notes: { q1: "first" } });
-  s.editVersion++;
-  const second = s.api.syncProgressNow("a", { notes: { q1: "second" } });
-  assert.deepEqual(writes, ["first"]);
-  complete[0]({});
-  assert.equal(await first, false);
-  await new Promise(resolve => setImmediate(resolve));
-  assert.equal(cleared, 0);
-  assert.deepEqual(writes, ["first", "second"]);
-  complete[1]({});
-  assert.equal(await second, true);
-  assert.equal(cleared, 1);
+  const first = s.api.fetchPublicNotes();
+  s.plaza.value.search = "word";
+  const second = s.api.fetchPublicNotes();
+  assert.equal(requests[1].params.p_search, "word");
+  requests[1].resolve({ data: { total: 4, items: [{ id: "new", is_saved: true }] } });
+  await second;
+  requests[0].resolve({ data: { total: 0, items: [] } });
+  await first;
+  assert.equal(s.publicNotes.value[0].id, "new");
+  assert.equal(s.publicNotes.value[0].isSaved, true);
+  assert.equal(s.plaza.value.pages, 2);
+});
+
+test("removing the last saved item goes back a page and guards duplicate clicks", async () => {
+  const s = app();
+  s.plaza.value = { ...s.api.newPlaza("saved"), page: 2 };
+  s.queue.value = [];
+  const note = { id: "n", isSaved: true };
+  const calls = [];
+  s.supabaseClient.rpc = (name, params) => {
+    calls.push([name,params.p_page]);
+    return { abortSignal: async () => ({ data: name === "set_note_bookmark" ? false :
+      { total: 3, items: params.p_page === 2 ? [] : [{ id: "kept" }] } }) };
+  };
+  await Promise.all([s.api.toggleBookmark(note), s.api.toggleBookmark(note)]);
+  assert.deepEqual(calls, [["set_note_bookmark", undefined], ["browse_public_notes", 2], ["browse_public_notes", 1]]);
+  assert.equal(s.plaza.value.page, 1);
+  assert.equal(s.publicNotes.value[0].id, "kept");
 });

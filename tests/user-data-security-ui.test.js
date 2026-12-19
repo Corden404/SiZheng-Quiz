@@ -23,7 +23,7 @@ test("loads the user data security helper before the application", () => {
 
 test("public notes use RPCs and never read the underlying table directly", () => {
   assert.doesNotMatch(html, /\.from\(['"]public_notes['"]\)/);
-  assert.match(html, /\.rpc\(['"]get_public_notes['"]/);
+  assert.match(html, /\.rpc\(['"]browse_public_notes['"]/);
   assert.match(html, /\.rpc\(['"]upsert_public_note['"]/);
   assert.match(html, /\.rpc\(['"]toggle_public_note_like['"]/);
 });
@@ -60,7 +60,9 @@ test("account deletion requires a password and invokes the protected Edge Functi
 });
 
 test("normalizes cloud progress before use and restricts all question merges", () => {
-  assert.match(html, /userProgress\.value = mergePendingEdits\(data\.progress_data, pendingEdits, knownQuestionIds\)/);
+  assert.match(html, /ProgressSync\.create\(/);
+  assert.match(html, /rpc\("apply_progress_operations", params\)/);
+  assert.doesNotMatch(html, /\.upsert\(/);
   assert.match(html, /applyQuestionProgress\(allQuestions\.value, userProgress\.value\)/);
   assert.doesNotMatch(html, /Object\.assign\(q, userProgress/);
   assert.match(html, /data = data\.map\(\(question\) => \(\{/);
