@@ -184,3 +184,15 @@ test("a slow initial read cannot silently replace a newly started session", asyn
   assert.equal(a.view.snapshot.id, local.id);
   assert.equal(a.view.conflict.snapshot.id, remote.id);
 });
+
+test("resume details preserve the actual position in a shuffled queue with skipped or pending answers", () => {
+  assert.equal(Quiz.describe(null), null);
+  const snapshot = { ids:["q3","q1","q2","q4"], index:2, mode:"random", memorize:false,
+    answers:{q1:["correct","A"], q2:["pending"]} };
+  assert.deepEqual(Quiz.describe(snapshot), { mode:"随机刷题", countLabel:"已答",
+    position:3, questionId:"q2", total:4, done:1 });
+  const memorized = { ...snapshot, memorize:true, answers:{q3:["viewed"],q2:["viewed"]} };
+  assert.equal(Quiz.describe(memorized).countLabel, "已看");
+  assert.equal(Quiz.describe(memorized).done, 2);
+  assert.equal(Quiz.describe(memorized).mode, "随机背题");
+});

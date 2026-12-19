@@ -98,12 +98,25 @@
     return { queue, attempts, stats };
   }
 
-  function summary(snapshot) {
-    if (!snapshot) return "这一轮已结束";
+  // The saved position is a queue index. Skipped questions make it independent of the completed count.
+  function describe(snapshot) {
+    if (!snapshot) return null;
     const done = Object.values(snapshot.answers).filter(a => a[0] !== "pending").length;
     const mode = snapshot.mode === "random" ? "随机" : "顺序";
-    return mode + (snapshot.memorize ? "背题" : "刷题") + " · 第 " + (snapshot.index + 1) +
-      " / " + snapshot.ids.length + " 题 · " + (snapshot.memorize ? "已看 " : "已答 ") + done;
+    return {
+      mode: mode + (snapshot.memorize ? "背题" : "刷题"),
+      countLabel: snapshot.memorize ? "已看" : "已答",
+      questionId: snapshot.ids[snapshot.index],
+      position: snapshot.index + 1,
+      total: snapshot.ids.length,
+      done,
+    };
+  }
+
+  function summary(snapshot) {
+    const record = describe(snapshot);
+    if (!record) return "这一轮已结束";
+    return record.mode + " · 第 " + record.position + " / " + record.total + " 题 · " + record.countLabel + " " + record.done;
   }
 
   // Each subject owns an independent revision and one durable, replaceable write.
@@ -239,5 +252,5 @@
     };
   }
 
-  return { subjects, key, clear, newRoundId, capture, normalize, restore, summary, create };
+  return { subjects, key, clear, newRoundId, capture, normalize, restore, describe, summary, create };
 });
