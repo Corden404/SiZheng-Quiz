@@ -3592,13 +3592,13 @@
           };
 
           const isKeyboardBlockingOverlayOpen = () =>
-            plaza.value.scope === "saved" ||
             showAnnouncement.value ||
             showUpdateLogs.value ||
             showExportModal.value ||
             showAnswerSheet.value ||
             showAuth.value ||
             showAccountModal.value ||
+            plaza.value.scope === "saved" ||
             showUserMenu.value;
 
           const handleQuizKeydown = (event) => {
