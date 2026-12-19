@@ -7,7 +7,8 @@ const { renderToString } = require("vue/server-renderer");
 const QuizSession = require("../src/quiz-session.js");
 
 const html = fs.readFileSync("index.html", "utf8");
-const template = html.slice(html.indexOf("<!-- 科目切换 Tab -->"), html.indexOf('<footer class="study-footer">'));
+const templateStart = html.indexOf("<!-- 科目切换 Tab -->");
+const template = html.slice(templateStart, html.indexOf("\n    </div>", templateStart));
 const appScript = html.slice(html.indexOf("QuizBoot.start("), html.lastIndexOf("</script>"));
 
 async function guest(disk, nextChapter = "第一章") {
