@@ -23,7 +23,7 @@ async function guest(disk) {
   let ui;
   const scope = Vue.effectScope();
   const context = {
-    window, QuizSession,
+    window, QuizSession, StudyRecords: require("../src/study-records.js"),
     AnswerSheet: require("../src/answer-sheet.js"),
     QuestionTags: require("../src/question-tags.js"),
     UserDataSecurity: require("../src/user-data-security.js"),
@@ -77,4 +77,29 @@ test("the Vue subject picker renders a saved round and restores live quiz state 
   assert.equal(after.ui.status.value, "result");
   assert.equal(disk.getItem(QuizSession.key(null, "maogai")), null);
   after.scope.stop();
+});
+
+
+test("retrying one self-assessed mistake updates the chapter without losing lifetime errors", async () => {
+  const map = new Map();
+  const { ui,scope } = await guest({
+    getItem:k=>map.get(k)??null, setItem:(k,v)=>map.set(k,v), removeItem:k=>map.delete(k),
+  });
+  await ui.startQuiz();
+  ui.nextQuestion();
+  ui.submitAnswer();
+  ui.markSubjective(false);
+  ui.nextQuestion();
+  assert.equal(ui.reviewWrong.value.length,1);
+  assert.equal(ui.reviewUnanswered.value.length,1);
+  ui.startSubset(ui.reviewWrong.value);
+  assert.equal(ui.queue.value.length,1);
+  assert.equal(ui.currentQuestion.value.id,"q2");
+  assert.equal(ui.hasSubmitted.value,false);
+  ui.submitAnswer();
+  ui.markSubjective(true);
+  assert.equal(ui.study.value.total.done,1);
+  assert.equal(ui.study.value.total.wrong,0);
+  assert.equal(ui.currentQuestion.value.error_count,1);
+  scope.stop();
 });

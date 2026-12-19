@@ -1,3 +1,72 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+
+/* Chapter overview, drill-down and end-of-round actions */
+:root {
+  --paper: #fff; --ink: #173432; --secondary: #536b72; --hairline: #dce8e5;
+  --wash: #eaf8f1; --pine: #087957; --accent: #10a676; --track: #e4eeea;
+}
+.dark {
+  --paper: #161f30; --ink: #edf7f4; --secondary: #a9bdc9; --hairline: #334155;
+  --wash: #123c37; --pine: #70e4b8; --accent: #35c798; --track: #324458;
+}
+.study-overview,.study-dialog,.round-actions {
+  color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.study-overview {
+  background: var(--paper); border: 1px solid var(--hairline); border-radius: 20px;
+  display: flex; gap: 24px; align-items: center; padding: 18px 26px; margin: 0 0 16px;
+  box-shadow: 0 3px 9px #254d3d05;
+}
+.study-meter,.study-figures,.study-detail,.round-actions { display:flex; align-items:center }
+.study-meter { gap: 16px; min-width: 27% }
+.study-dial { width: 66px; aspect-ratio: 1; border-radius: 50%; display: grid; place-items: center;
+  background: conic-gradient(var(--accent) var(--done),var(--track) 0) }
+.study-dial strong { background: var(--paper); display:flex; align-items:baseline; justify-content:center;
+  width: calc(100% - 12px); aspect-ratio:1; border-radius:50%; line-height:54px; color:var(--pine); font-size:18px }
+.study-dial small { font-size:11px }
+.study-meter h2,.study-dialog h2 { font-weight: 800; font-size: 18px }
+.study-meter p,.study-dialog p,.chapter-line>div span { color: var(--secondary); font-size:13px; margin-top:3px }
+.study-figures { flex:1 }
+.study-figures>* { flex:1; display:flex; flex-direction:column; align-items:center; border-left:1px solid var(--hairline); gap:2px }
+.study-figures span { font-size:13px; color: var(--secondary) }
+.study-figures b { font-size:22px; line-height:1.3 }
+.study-figures button:not(:disabled) b { color:#c46226 }
+.dark .study-figures button:not(:disabled) b { color:#fdba74 }
+.study-detail { gap:4px; padding:11px 16px; background:var(--wash); color:var(--pine); border-radius:12px; font-weight:700; font-size:14px }
+.study-dialog { padding:0; margin:auto; border-radius:22px; background:var(--paper); width:min(94vw,640px); max-height:86dvh; overscroll-behavior:contain }
+.study-dialog::backdrop { background:#09232070; backdrop-filter:blur(3px) }
+.study-dialog header { position:sticky; top:0; background:var(--paper); display:flex; align-items:start; justify-content:space-between;
+  padding:22px 24px 17px; gap:16px; border-bottom:1px solid var(--hairline) }
+.study-dialog header button { font-size:26px; line-height:1; color:var(--secondary); padding:4px }
+.study-chapters { padding:0 24px 8px }
+.chapter-line { padding:17px 0; font-size:14px }
+.chapter-line+.chapter-line { border-top:1px solid var(--hairline) }
+.chapter-line h3 { font-weight:700 }
+.chapter-line button { padding:6px 10px; border-radius:9px; font-size:12px; color:var(--pine); font-weight:600; background:var(--wash) }
+.chapter-line button:first-child:not(:disabled) { color:#b45309; background:#fff4df }
+.chapter-line button:disabled { background:transparent; color:var(--secondary); font-weight:400 }
+.chapter-bar { height:6px; border-radius:10px; background:var(--track); margin:10px 0 }
+.chapter-bar i { display:block; height:100%; border-radius:inherit; background:var(--accent) }
+.round-actions { justify-content:center; gap:10px; margin: 0 0 20px; flex-wrap:wrap }
+.round-actions button { flex:1; min-width:180px; color:var(--pine); border-radius:14px; background:var(--wash); font-size:16px; font-weight:700; padding:14px 10px }
+.round-actions button:first-child { color:white; background:#087957 }
+.round-actions b { font-size:13px; padding:2px 8px; border-radius:20px; background:#86c7af40; margin-left:4px }
+.round-actions button:hover,.chapter-line button:not(:disabled):hover,.study-detail:hover { filter: brightness(.94) }
+@media(max-width: 700px) {
+  .study-overview { display:grid; grid-template-columns:1fr auto; gap:13px; padding:15px }
+  .study-meter { gap:11px }
+  .study-meter h2 {font-size:16px}
+  .study-dial {width:54px}
+  .study-dial strong {width:calc(100% - 10px); line-height:44px; font-size:15px}
+  .study-figures {grid-column:1/-1; grid-row:2; border-top:1px solid var(--hairline); padding-top:12px}
+  .study-figures>*:first-child {border-left:0}
+  .study-figures b {font-size:19px}
+  .study-detail {font-size:13px;padding:10px}
+  .study-dialog header {padding:16px}
+  .study-chapters {padding:0 16px}
+  .chapter-line button {padding:7px 8px}
+  .chapter-line>div span {font-size:12px}
+}

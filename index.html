@@ -1229,6 +1229,57 @@
         </button>
       </div>
 
+      <section class="study-overview" aria-label="学习进度">
+        <div class="study-meter">
+          <div class="study-dial" :style="{ '--done': study.total.percent + '%' }">
+            <strong>{{ study.total.percent }}<small>%</small></strong>
+          </div>
+          <div>
+            <h2>学习进度</h2>
+            <p>已做 <b>{{ study.total.done }}</b> / {{ study.total.total }} 题</p>
+          </div>
+        </div>
+        <div class="study-figures">
+          <div><span>未做</span><b>{{ study.total.total - study.total.done }}</b></div>
+          <div><span>正确率</span><b>{{ study.total.accuracy === null ? '—' : study.total.accuracy + '%' }}</b></div>
+          <button @click="practiceChapter(null, 'wrong')" :disabled="!study.total.wrong || isStartingQuiz"
+            title="练习最近一次答错的题目"><span>待巩固</span><b>{{ study.total.wrong }}</b></button>
+        </div>
+        <button class="study-detail" @click="openChapters" aria-haspopup="dialog">
+          章节进度 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
+        </button>
+      </section>
+      <p v-if="studyState.failed || studyState.temporary" class="text-xs text-amber-700 dark:text-amber-300 mb-3" role="status">
+        {{ studyState.temporary ? '存储空间不足，章节记录可能只在本页保留。' : '章节进度暂未同步，恢复连接后会自动重试。' }}
+        <button v-if="studyState.failed" @click="refreshStudy" class="underline">重试</button>
+      </p>
+      <dialog ref="chapterDialog" aria-labelledby="chapters-heading" class="study-dialog">
+        <header>
+          <div>
+            <h2 id="chapters-heading">{{ currentSubject === 'mayuan' ? '马原' : '毛概' }} · 章节进度</h2>
+            <p>每题只计最近一次判分。背题、未自评和旧版作答不计入。</p>
+          </div>
+          <button @click="chapterDialog.close()" aria-label="关闭章节进度">×</button>
+        </header>
+        <div class="study-chapters">
+          <div v-for="(row, chapter) in study.chapters" :key="chapter" class="chapter-line">
+            <div class="flex items-baseline justify-between gap-3">
+              <h3>{{ chapter }}</h3>
+              <span class="shrink-0 tabular-nums">已做 {{ row.done }} / {{ row.total }}</span>
+            </div>
+            <div class="chapter-bar"><i :style="{ width: row.percent + '%' }"></i></div>
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span>正确率 {{ row.accuracy === null ? '—' : row.accuracy + '%' }}</span>
+              <div class="flex gap-2 flex-wrap">
+                <button :disabled="!row.wrong" @click="practiceChapter(chapter, 'wrong')">待巩固 {{ row.wrong }}</button>
+                <button :disabled="row.done === row.total" @click="practiceChapter(chapter, 'new')">未做 {{ row.total - row.done }}</button>
+                <button @click="practiceChapter(chapter, 'all')">练本章</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </dialog>
+
       <!-- 四栏并列布局 -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-5">
 
@@ -1836,7 +1887,7 @@
 
       <template v-if="!isMemorizeMode">
         <!-- 统计卡片 -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
           <div class="bg-blue-50 dark:bg-blue-900/20 p-4 rounded-xl border border-blue-100 dark:border-blue-800/50">
             <div class="text-blue-500 dark:text-blue-400 text-sm font-bold uppercase">总题数</div>
             <div class="text-4xl font-bold text-blue-700 dark:text-blue-300 mt-2">{{ queue.length }}</div>
@@ -1878,12 +1929,16 @@
         </div>
       </template>
 
-      <div class="flex flex-col sm:flex-row gap-4 justify-center">
+      <div v-if="!isMemorizeMode && (reviewWrong.length || reviewUnanswered.length)" class="round-actions">
+        <button v-if="reviewWrong.length" @click="startSubset(reviewWrong)">重练本轮错题 <b>{{ reviewWrong.length }}</b></button>
+        <button v-if="reviewUnanswered.length" @click="startSubset(reviewUnanswered)">继续未答题 <b>{{ reviewUnanswered.length }}</b></button>
+      </div>
+      <div class="flex flex-row gap-3 justify-center">
         <button @click="goToSetup"
           class="bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 px-6 py-3 rounded-xl font-bold transition btn-float">
           返回首页
         </button>
-        <button @click="restartQuiz" class="btn-cta text-white px-6 py-3 rounded-xl font-bold">
+        <button @click="restartQuiz" class="text-brand-700 dark:text-brand-300 border border-brand-300 px-6 py-3 rounded-xl font-bold">
           再刷一次
         </button>
       </div>
@@ -1893,6 +1948,7 @@
   <script src="./config.js"></script>
   <script src="./src/answer-sheet.js"></script>
   <script src="./src/quiz-session.js"></script>
+  <script src="./src/study-records.js"></script>
   <script src="./src/swipe-navigation.js"></script>
   <script src="./src/export-mistakes.js"></script>
   <script src="src/keyboard-shortcuts.js?v=arrow-navigation"></script>
@@ -2619,6 +2675,8 @@
               removeProgress(localStorage, deletedUserId);
               for (const slot of Object.values(slots)) slot.close();
               QuizSession.clear(localStorage, deletedUserId);
+              studyLog.close();
+              StudyRecords.clear(localStorage, deletedUserId);
               alert("账号已成功注销并清除所有数据。");
               showAccountModal.value = false;
               cancelDelete();
@@ -3657,6 +3715,7 @@
                   reportToGlobalStats(qid, isCorrect.value);
                 }
 
+                studyLog.mark(qid, isCorrect.value);
                 if (isCorrect.value) {
                   stats.value.correct++;
                 } else {
@@ -3673,6 +3732,7 @@
           };
 
           const isKeyboardBlockingOverlayOpen = () =>
+            chapterDialog.value?.open ||
             showAnnouncement.value ||
             showUpdateLogs.value ||
             showExportModal.value ||
@@ -3723,6 +3783,7 @@
             if (isAuthTransitioning.value || status.value !== "quiz") return;
             if (hasSubmitted.value) return;
             if (currentQuestion.value.id) {
+              studyLog.mark(currentQuestion.value.id, false);
               stats.value.wrong++;
               reportError(currentQuestion.value.id, true);
               hasSubmitted.value = true;
@@ -3742,6 +3803,7 @@
             if (prev && prev.graded) return;
 
             subjectiveStatus.value = correct ? "correct" : "wrong";
+            studyLog.mark(qid, correct);
 
             if (correct) {
               stats.value.correct++;
@@ -4273,6 +4335,67 @@
 
           // The session owns the round only. Long-term notes, mistakes and tags
           // keep their own lifecycle, including when this round is discarded.
+          const studyState = ref({ records: {} });
+          const study = computed(() => StudyRecords.summarize(allQuestions.value, studyState.value.records));
+          const chapterDialog = ref(null);
+          const openChapters = () => chapterDialog.value?.showModal();
+          const reviewWrong = computed(() => StudyRecords.review(queue.value, attempts.value, "wrong"));
+          const reviewUnanswered = computed(() => StudyRecords.review(queue.value, attempts.value, "unanswered"));
+
+          const startSubset = (items, memorize = false) => {
+            if (isAuthTransitioning.value || isStartingQuiz.value || !items.length || !canStartRound()) return;
+            chapterDialog.value?.close();
+            beginRound("sequence", QuizSession.newRoundId());
+            isMemorizeMode.value = memorize;
+            queue.value = [...items];
+            currentIndex.value = 0;
+            stats.value = { correct: 0, wrong: 0 };
+            attempts.value = {};
+            loadQuestionState();
+            status.value = "quiz";
+            scrollQuizPageToTop();
+            pushQuizHistory("quiz");
+          };
+          const practiceChapter = (chapter, kind) => {
+            const pool = allQuestions.value.filter(q => {
+              if (chapter && q.chapter !== chapter) return false;
+              const result = studyState.value.records[q.id];
+              if (kind === "wrong") return result?.[1] === false;
+              if (kind === "new") return !result;
+              return true;
+            });
+            startSubset(pool);
+          };
+
+          let studyLog;
+          watch(() => currentUser.value?.id || null, owner => {
+            studyLog?.close();
+            chapterDialog.value?.close();
+            studyLog = StudyRecords.connect({
+              owner, storage: localStorage, ids: knownQuestionIds,
+              notify: value => { studyState.value = value; },
+              async request(params) {
+                if (owner !== currentUser.value?.id) throw Error("Account changed");
+                const { data, error } = await progressRequest(signal =>
+                  supabaseClient.rpc("sync_quiz_results", params).abortSignal(signal));
+                if (error) throw error;
+                return data;
+              },
+            });
+            studyLog.sync(true);
+          }, { immediate: true, flush: "sync" });
+          const refreshStudy = () => studyLog.sync(true);
+          const syncStudy = () => studyLog.sync(!document.hidden);
+          onMounted(() => {
+            window.addEventListener("online", refreshStudy);
+            document.addEventListener("visibilitychange", syncStudy);
+          });
+          onUnmounted(() => {
+            studyLog.close();
+            window.removeEventListener("online", refreshStudy);
+            document.removeEventListener("visibilitychange", syncStudy);
+          });
+
           const sessionViews = ref({});
           const sessionView = computed(() => sessionViews.value[currentSubject.value]);
           const sessionBank = () => window.quizAssets[currentSubject.value].hash;
@@ -4399,6 +4522,7 @@
                 round = null;
               }
               activeSlot().flush();
+              studyLog.sync();
             }
           }, { flush: "sync" });
           watch(currentSubject, () => {
@@ -4438,6 +4562,8 @@
             selectedQuestionTags,
             questionTagOptions,
             selectedQuestionTagSummary,
+            reviewWrong, reviewUnanswered, startSubset,
+            study, studyState, refreshStudy, chapterDialog, openChapters, practiceChapter,
             sessionViews, sessionView, sessionMessage, sessionSummary, sessionTime, sessionExpired,
             resumeQuiz, resolveSession, discardSession, refreshSession,
             isMemorizeMode,
