@@ -17,6 +17,7 @@ function setup() {
     window: {}, ref, knownQuestionIds: new Set(require("../scripts/generate-valid-question-sql.js").loadQuestionIds(".")),
     authTransitionVersion: 0, AbortController, setTimeout, clearTimeout,
     QuestionTags: require("../src/question-tags.js"), Set,
+    canStartRound: () => true, beginRound() {},
     mergeProgressToQuestions() {}, loadQuestionState() {}, scrollQuizPageToTop() {}, pushQuizHistory() {},
     messages: [], showToast: message => s.messages.push(message), supabaseClient: null,
     watch: (_, change) => { s.invalidate = change; },

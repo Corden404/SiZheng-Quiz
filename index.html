@@ -1184,6 +1184,46 @@
         </div>
       </div>
 
+      <section v-if="sessionView.snapshot || sessionExpired || sessionView.conflict || sessionView.pending || sessionView.status === 'offline'"
+        aria-label="续练记录" class="max-w-3xl mx-auto mb-5 p-4 sm:p-5 rounded-2xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-surface-800 text-slate-800 dark:text-slate-100">
+        <template v-if="sessionView.conflict">
+          <h2 class="font-bold">两台设备的练习不同，请选择要保留的记录</h2>
+          <div class="grid sm:grid-cols-2 gap-3 mt-3">
+            <div v-for="(record, i) in [sessionView, sessionView.conflict]" :key="i"
+              class="rounded-xl bg-white dark:bg-surface-900 p-3 text-sm">
+              <p class="font-bold">{{ i ? '云端' : '本机' }} · {{ sessionTime(record.updatedAt) }}</p>
+              <p class="my-2">{{ record.invalid ? '题库版本不匹配' : sessionSummary(record.snapshot) }}</p>
+              <button @click="resolveSession(i === 0)"
+                class="font-bold py-2 text-brand-800 dark:text-brand-300 underline">{{ i ? '采用云端记录' : '保留本机记录' }}</button>
+            </div>
+          </div>
+        </template>
+        <template v-else>
+          <div v-if="sessionView.snapshot || sessionExpired" class="flex flex-wrap items-center gap-3">
+            <div class="flex-auto">
+              <div class="flex gap-2 flex-wrap items-center">
+                <h2 class="font-extrabold text-base">{{ currentSubject === 'maogai' ? '毛概' : '马原' }} · 上次练习</h2>
+                <span class="text-xs text-slate-500 dark:text-slate-400">{{ sessionTime(sessionView.updatedAt) }}</span>
+              </div>
+              <p class="text-sm mt-1">{{ sessionExpired ? '题库版本不匹配，请重新开始。' : sessionSummary(sessionView.snapshot) }}</p>
+            </div>
+            <button v-if="!sessionExpired" @click="resumeQuiz" :disabled="isStartingQuiz"
+              class="bg-brand-700 hover:bg-brand-800 text-white rounded-xl font-bold px-5 py-2.5 disabled:opacity-50">继续练习</button>
+            <button @click="discardSession" :disabled="isStartingQuiz" class="py-2 text-sm underline text-slate-600 dark:text-slate-300">放弃本轮</button>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap text-xs text-slate-600 dark:text-slate-300" :class="sessionView.snapshot ? 'mt-3' : ''">
+            <span role="status">{{ sessionMessage }}</span>
+            <button v-if="currentUser" @click="refreshSession" :disabled="sessionView.status === 'syncing'"
+              class="py-1 underline font-bold">{{ sessionView.status === 'offline' ? '重试续练同步' : '刷新记录' }}</button>
+          </div>
+        </template>
+      </section>
+      <div v-else-if="currentUser" class="flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-4">
+        <button @click="refreshSession" :disabled="sessionView.status === 'syncing'" class="underline py-1">
+          {{ sessionView.status === 'syncing' ? '正在检查续练记录…' : '检查其他设备的练习' }}
+        </button>
+      </div>
+
       <!-- 四栏并列布局 -->
       <div class="grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-5">
 
@@ -1368,6 +1408,10 @@
 
     <!-- 2. 刷题页面 (Quiz Page) -->
     <div v-cloak v-if="status === 'quiz'" class="relative quiz-page-shell max-w-3xl mx-auto" :inert="isAuthTransitioning">
+      <div class="text-xs text-center text-slate-500 dark:text-slate-400 mb-2">
+        <span role="status">{{ sessionMessage }}</span>
+        <button v-if="sessionView.status === 'offline'" @click="refreshSession" class="ml-2 underline">重试续练同步</button>
+      </div>
       <!-- 顶部栏：进度与退出 -->
       <div class="flex justify-between items-center mb-4">
         <button @click="goToSetup"
@@ -1595,6 +1639,7 @@
 
           <!-- B. 主观题输入区 (简答/论述) -->
           <div v-else-if="!isMemorizeMode">
+            <p class="mb-2 text-xs text-slate-500 dark:text-slate-400">主观题原文只在本机保存，跨设备续练会保留自评结果。</p>
             <textarea ref="textarea" v-model="userInputText" placeholder="在此输入你的答案（非必填，主要用于自测记忆）..." @input="autoResize" data-swipe-ignore
               class="w-full p-4 border dark:border-slate-600 rounded-xl bg-slate-50 dark:bg-slate-700/50 dark:text-white focus:ring-2 focus:ring-blue-400 focus:outline-none outline-none resize-none overflow-hidden min-h-[120px] transition-colors leading-relaxed"></textarea>
           </div>
@@ -1842,6 +1887,7 @@
 
   <script src="./config.js"></script>
   <script src="./src/answer-sheet.js"></script>
+  <script src="./src/quiz-session.js"></script>
   <script src="./src/swipe-navigation.js"></script>
   <script src="./src/export-mistakes.js"></script>
   <script src="src/keyboard-shortcuts.js?v=arrow-navigation"></script>
@@ -2566,6 +2612,8 @@
               if (error) throw error;
 
               removeProgress(localStorage, deletedUserId);
+              for (const slot of Object.values(slots)) slot.close();
+              QuizSession.clear(localStorage, deletedUserId);
               alert("账号已成功注销并清除所有数据。");
               showAccountModal.value = false;
               cancelDelete();
@@ -2765,6 +2813,12 @@
           };
 
           const applyQuizHistoryStatus = (nextStatus) => {
+            // A cached page in browser history may predate a later device edit.
+            if (status.value === "setup" && nextStatus === "quiz" && sessionView.value.snapshot) {
+              resumeQuiz();
+              if (status.value !== "quiz") replaceQuizHistory("setup", 0);
+              return;
+            }
             if ((nextStatus === "quiz" || nextStatus === "result") && queue.value.length === 0) {
               status.value = "setup";
               replaceQuizHistory("setup", 0);
@@ -3166,6 +3220,8 @@
               showToast("没有找到符合条件的题目", "info");
               return;
             }
+            if (!canStartRound()) return;
+            beginRound(mode.value);
             isMemorizeMode.value = memorize;
             queue.value = filtered;
             currentIndex.value = 0;
@@ -3179,7 +3235,18 @@
           };
 
           const restartQuiz = () => {
-            startQuiz(isMemorizeMode.value); // 保持重启时的模式一致
+            // A resumed round may have been built on a different device with
+            // different filters. Replay its IDs instead of the local defaults.
+            if (!replayMode) return startQuiz(isMemorizeMode.value);
+            if (isAuthTransitioning.value || !canStartRound()) return;
+            beginRound(replayMode, crypto.randomUUID());
+            currentIndex.value = 0;
+            stats.value = { correct: 0, wrong: 0 };
+            attempts.value = {};
+            loadQuestionState();
+            status.value = "quiz";
+            scrollQuizPageToTop();
+            pushQuizHistory("quiz");
           };
 
           const computeGraded = () => {
@@ -4199,6 +4266,159 @@
             }
           };
 
+          // The session owns the round only. Long-term notes, mistakes and tags
+          // keep their own lifecycle, including when this round is discarded.
+          const sessionViews = ref({});
+          const sessionView = computed(() => sessionViews.value[currentSubject.value]);
+          const sessionBank = () => window.quizAssets[currentSubject.value].hash;
+          const sessionExpired = computed(() => sessionView.value.invalid ||
+            (sessionView.value.snapshot && sessionView.value.snapshot.bank !== sessionBank()));
+          const sessionSummary = QuizSession.summary;
+          const sessionTime = time => time ? new Date(time).toLocaleString("zh-CN", {
+            month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
+          }) : "";
+          const sessionMessage = computed(() => {
+            const view = sessionView.value;
+            if (view.status === "conflict") return "另一台设备更新了练习，回到首页可选择保留的记录";
+            if (view.temporary && (view.status === "local" || view.pending)) return "本机存储异常，尚未同步的练习可能丢失";
+            return {
+              local: "练习保存在本机", syncing: "正在同步练习…", pending: "练习待同步",
+              synced: "练习已同步", offline: "续练同步暂不可用，将自动重试",
+            }[view.status];
+          });
+
+          let slots = {}, round = null, replayMode = null;
+          const activeSlot = () => slots[currentSubject.value];
+          const closeSessions = () => {
+            for (const slot of Object.values(slots)) slot.close();
+            slots = {};
+            sessionViews.value = {};
+            round = null;
+            replayMode = null;
+          };
+          const refreshSessions = () => {
+            for (const slot of Object.values(slots)) slot.refresh();
+          };
+          const refreshSession = () => activeSlot().refresh();
+          watch(() => currentUser.value?.id || null, owner => {
+            closeSessions();
+            for (const subject of QuizSession.subjects) {
+              slots[subject] = QuizSession.create({
+                owner, subject, storage: localStorage, knownIds: knownQuestionIds,
+                active: () => round?.subject === subject && status.value === "quiz",
+                notify: view => { sessionViews.value[subject] = view; },
+                async request(params) {
+                  if (owner !== currentUser.value?.id) throw Error("Account changed");
+                  const { data, error } = await progressRequest(signal =>
+                    supabaseClient.rpc("sync_quiz_session", params).abortSignal(signal));
+                  if (error) throw error;
+                  return data;
+                },
+              });
+            }
+            refreshSessions();
+          }, { immediate: true, flush: "sync" });
+
+          const canStartRound = () => {
+            if (sessionView.value.conflict) {
+              showToast("请先选择要保留的续练记录。", "warning");
+              return false;
+            }
+            return (!sessionView.value.snapshot && !sessionExpired.value) ||
+              window.confirm("开始新练习将替换本科目未完成的练习和本机答题草稿。错题、标记和私人笔记会保留。");
+          };
+          const beginRound = (orderMode, resumedId = null) => {
+            round = {
+              id: resumedId || crypto.randomUUID(), mode: orderMode, subject: currentSubject.value,
+              bank: sessionBank(), resumed: Boolean(resumedId),
+            };
+            replayMode = null;
+          };
+          const saveRound = () => {
+            if (!round || isAuthTransitioning.value || round.subject !== currentSubject.value || !queue.value.length) return;
+            storeCurrentAttempt();
+            const { snapshot, drafts } = QuizSession.capture({
+              ...round, queue: queue.value, index: currentIndex.value,
+              memorize: isMemorizeMode.value, attempts: attempts.value,
+            });
+            activeSlot().save(snapshot, drafts);
+          };
+
+          const resumeQuiz = () => {
+            const { snapshot, drafts, conflict } = sessionView.value;
+            if (status.value !== "setup" || conflict || isStartingQuiz.value || isAuthTransitioning.value) return;
+            const saved = QuizSession.restore(snapshot, drafts, sessionBank(), allQuestions.value);
+            if (!saved) return showToast("题库已更新，请重新开始练习。", "warning");
+            beginRound(snapshot.mode, snapshot.id);
+            queue.value = saved.queue;
+            currentIndex.value = snapshot.index;
+            attempts.value = saved.attempts;
+            stats.value = saved.stats;
+            isMemorizeMode.value = snapshot.memorize;
+            loadQuestionState();
+            status.value = "quiz";
+            scrollQuizPageToTop();
+            pushQuizHistory("quiz");
+          };
+          const discardSession = () => {
+            if (isAuthTransitioning.value || sessionView.value.conflict) return;
+            if (!window.confirm("放弃本科目未完成的练习和本机答题草稿？错题、标记和笔记都会保留。")) return;
+            round = null;
+            queue.value = [];
+            activeSlot().save(null);
+            activeSlot().flush();
+          };
+          const resolveSession = keepLocal => {
+            if (isAuthTransitioning.value || status.value !== "setup") return;
+            if (!window.confirm(keepLocal ? "用本机练习状态替换云端记录？" : "采用云端练习状态？另一轮的本机答题草稿将不再保留。")) return;
+            round = null;
+            queue.value = [];
+            activeSlot().resolve(keepLocal);
+          };
+
+          // Vue batches a navigation and its editor reset into a single capture.
+          watch([currentIndex, userSelection, userInputText, hasSubmitted, subjectiveStatus], () => {
+            if (status.value === "quiz") saveRound();
+          }, { deep: true });
+          watch(status, (next, before) => {
+            if (!round || isAuthTransitioning.value) return;
+            if (next === "quiz") {
+              saveRound();
+            } else if (before === "quiz") {
+              if (next === "result") {
+                replayMode = round.resumed ? round.mode : null;
+                activeSlot().save(null);
+                round = null;
+              } else {
+                saveRound();
+                round = null;
+              }
+              activeSlot().flush();
+            }
+          }, { flush: "sync" });
+          watch(currentSubject, () => {
+            round = null;
+            replayMode = null;
+            queue.value = [];
+            refreshSession();
+          });
+          const flushSessions = () => {
+            if (status.value === "quiz") saveRound();
+            for (const slot of Object.values(slots)) slot.flush();
+          };
+          const sessionVisibility = () => document.hidden ? flushSessions() : refreshSessions();
+          onMounted(() => {
+            document.addEventListener("visibilitychange", sessionVisibility);
+            window.addEventListener("pagehide", flushSessions);
+            window.addEventListener("online", refreshSessions);
+          });
+          onUnmounted(() => {
+            document.removeEventListener("visibilitychange", sessionVisibility);
+            window.removeEventListener("pagehide", flushSessions);
+            window.removeEventListener("online", refreshSessions);
+            closeSessions();
+          });
+
           const prevQuestionWithAnimation = () => animateQuestionCardTransition("previous");
           const nextQuestionWithAnimation = () => animateQuestionCardTransition("next");
 
@@ -4213,6 +4433,8 @@
             selectedQuestionTags,
             questionTagOptions,
             selectedQuestionTagSummary,
+            sessionView, sessionMessage, sessionSummary, sessionTime, sessionExpired,
+            resumeQuiz, resolveSession, discardSession, refreshSession,
             isMemorizeMode,
             randomCount, dismissCountWarning,
             mistakeMinCount,
