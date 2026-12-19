@@ -154,7 +154,11 @@ body:has(.study-dialog[open]) {overflow:hidden}
   box-shadow:0 4px 10px #08755420;
 }
 .practice-panel .memorize {background:linear-gradient(110deg,#10637b,#10858c);box-shadow:0 4px 10px #10637b20}
-.practice-primary::after {
+.practice-panel .study-detail {color:#06664e;background:linear-gradient(110deg,#d9f7ea,#b2edd8)}
+.practice-panel .resume-button {color:#105a7d;background:linear-gradient(110deg,#dff3ff,#bde6fa)}
+.dark .practice-panel .study-detail {color:var(--pine);background:linear-gradient(110deg,#16443e,#15574d)}
+.dark .practice-panel .resume-button {color:#a4e2ff;background:linear-gradient(110deg,#193953,#205271)}
+.practice-panel button::after {
   content:"";position:absolute;pointer-events:none;inset:0;border-radius:inherit;
   background:radial-gradient(circle at var(--ring-x,calc(100% - 15px)) -25px,
     transparent 61px,#ffffff27 62px,#ffffff10 63px 77px,#ffffff09 78px 92px,transparent 93px);
@@ -162,15 +166,11 @@ body:has(.study-dialog[open]) {overflow:hidden}
 .practice-panel button:not(:disabled):active,.resume-go:not(:disabled):active {transform:scale(.98)}
 .practice-panel button:focus-visible,.resume-dialog button:focus-visible,#guide-mode .peer:focus-visible+.icon-card {outline:2px solid var(--pine);outline-offset:3px}
 .practice-panel button:disabled,.resume-dialog button:disabled {cursor:not-allowed;opacity:.52;box-shadow:none}
-.practice-panel .action-symbol {display:grid;place-items:center;width:38px;height:38px;color:var(--pine);background:var(--wash);border-radius:13px}
-.resume-button .action-symbol {color:#076d85;background:#e8f5fa}
-.dark .resume-button .action-symbol {color:#89d9fb;background:#173a4b}
-.practice-panel .resume-button::before {content:"";position:absolute;left:-6px;width:1px;height:26px;background:var(--hairline)}
 .action-alert {width:8px;height:8px;border-radius:50%;background:#ec8a32}
 @media(hover:hover) {
   .practice-panel .practice-primary:not(:disabled):hover,.resume-go:not(:disabled):hover {filter:brightness(1.08)}
-  .study-detail:hover,.resume-dialog header button:hover {background:var(--wash)}
-  .resume-button:not(:disabled):hover {background:#2497b610}
+  .study-detail:hover,.resume-button:not(:disabled):hover {filter:saturate(1.35) brightness(.97)}
+  .resume-dialog header button:hover {background:var(--wash)}
 }
 
 /* The resume preview uses the exact saved position, including skipped questions. */
@@ -213,18 +213,16 @@ body:has(.resume-dialog[open]) {overflow:hidden}
 .resume-discard:hover {color:#e11d48}
 .resume-go {font-size:16px;min-height:48px;min-width:53%;border-radius:13px}
 @media(max-width:940px) {
-  .practice-panel {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px 12px 7px;border-radius:20px}
+  .practice-panel {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border-radius:20px}
   .practice-panel button {gap:8px;font-size:15px;min-height:48px}
   .practice-panel .practice-primary {font-size:16px;min-height:54px}
-  .practice-panel .action-symbol {width:32px;height:32px;border-radius:10px}
   .action-symbol svg {width:19px;height:19px}
 }
 @media(max-width:440px) {
-  .practice-panel {padding:10px 10px 5px;gap:7px}
+  .practice-panel {padding:10px;gap:7px}
   .practice-panel button {font-size:14px;gap:6px}
   .practice-panel .practice-primary {font-size:16px}
-  .practice-panel .resume-button::before {left:-4px}
-  .practice-primary::after {--ring-x:calc(100% + 18px)}
+  .practice-panel button::after {--ring-x:calc(100% + 18px)}
   .resume-body {padding:18px}
   .resume-card {padding:15px;margin-top:16px}
   .resume-card-head h3 {font-size:20px}
@@ -234,7 +232,6 @@ body:has(.resume-dialog[open]) {overflow:hidden}
 @media(max-width:349px) {
   .practice-panel button {font-size:13px;gap:4px}
   .practice-panel .practice-primary {font-size:15px}
-  .practice-panel .action-symbol {width:26px;height:28px;border-radius:8px}
   .resume-body {padding:15px}
   .resume-card-head h3 {font-size:18px}
 }
