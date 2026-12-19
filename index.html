@@ -714,6 +714,50 @@
       .failure-card > svg { width: 9rem; }
       #retry-startup { margin-top: 1rem; }
     }
+    .plaza, .bookmark-dialog {
+      --paper: #fff; --note-line: #e1e9ed; --tint: #e5f7f0; --ink: #283949;
+      --subtle: #627486; --pine: #047857; --soft: #f5f8fa;
+      color: var(--ink);
+    }
+    .dark .plaza, .dark .bookmark-dialog {
+      --paper: #1d2b40; --note-line: #354358; --tint: #133f3a; --ink: #e2e8f0;
+      --subtle: #afc1d2; --pine: #67e8be; --soft: #122035;
+    }
+    .bookmark-dialog { width: min(35rem,94vw); max-height: 86dvh; margin: auto; border-radius: 1.3rem; background: var(--paper); overscroll-behavior: contain; }
+    .bookmark-dialog::backdrop { background: #07182980; backdrop-filter: blur(3px); }
+    body:has(.bookmark-dialog[open]) { overflow: hidden; }
+    .plaza { font-size: 13px; scroll-margin-top: 16px; text-align: left; }
+    .plaza-search, .plaza-byline, .plaza-tools, .plaza-actions, .plaza-pages {
+      display: flex; align-items: center; gap: 8px; color: var(--subtle);
+    }
+    .plaza-search { border: 1px solid var(--note-line); border-radius: 12px; padding: 4px 4px 4px 12px; background: var(--soft); }
+    .plaza-search:focus-within { border-color: var(--pine); }
+    .plaza-search input { min-width: 0; flex: 1; background: none; font-size: 16px; outline: none; color: var(--ink); }
+    .plaza-search input::placeholder { font-size: 14px; }
+    .plaza button { min-height: 34px; font-weight: 600; padding: 0 8px; border-radius: 9px; }
+    .plaza button:disabled { opacity: .45; }
+    .plaza button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
+    .plaza-search button { background: #047857; color: white; padding: 0 16px; }
+    .plaza-tools { margin: 10px 0; gap: 2px; flex-wrap: wrap; }
+    .plaza-tools select { margin-left: auto; font-size: 12px; color: var(--subtle); background-color: var(--paper); min-height: 36px; }
+    .plaza-tools button[aria-pressed=true], .plaza-term { color: var(--pine); background: var(--tint); }
+    .plaza .plaza-term { margin-bottom: 10px; overflow-wrap: anywhere; }
+    .plaza > p { background: var(--soft); border-radius: 12px; padding: 24px 12px; text-align: center; color: var(--subtle); }
+    .plaza-card { border-radius: 14px; border: 1px solid var(--note-line); padding: 12px 14px 6px; background: var(--paper); margin-bottom: 10px; }
+    .plaza-byline { font-size: 12px; }
+    .plaza-byline > span { display: grid; place-items: center; border-radius: 50%; width: 26px; height: 26px; font-weight: 700; background: var(--tint); color: var(--pine); }
+    .plaza-card:nth-child(2) .plaza-byline > span { background: #ede9fe; color: #6d48ac; }
+    .plaza-card:nth-child(3) .plaza-byline > span { background: #fef3c7; color: #b45309; }
+    .plaza-byline time { margin-left: auto; font-size: 11px; }
+    .plaza-question { font-size: 13px; font-weight: 600; background: var(--soft); border-left: 3px solid var(--pine); padding: 9px; margin-top: 8px; }
+    .plaza-content { white-space: pre-wrap; font-size: 14px; line-height: 1.7; overflow-wrap: anywhere; margin: 8px 0 3px; }
+    .plaza-actions { justify-content: flex-end; gap: 6px; font-size: 12px; }
+    .plaza-actions button { display: inline-flex; align-items: center; gap: 5px; padding: 0 5px; }
+    .plaza-actions button[aria-pressed=true] { color: var(--pine); }
+    .plaza-actions .plaza-withdraw { color: #e11d48; margin-right: auto; }
+    .plaza-actions button[aria-label][aria-pressed=true] { color: #e11d48; }
+    .plaza-pages { justify-content: space-between; }
+    .plaza-pages button, .plaza > p button { color: var(--pine); background: var(--tint); padding: 0 14px; }
   </style>
 </head>
 
@@ -770,6 +814,67 @@
       </main>
     </div>
   </div>
+  <template id="note-results">
+    <section class="plaza" :aria-busy="loading">
+      <form class="plaza-search" role="search" @submit.prevent="$emit('filter',{ search:model.draft.trim() })">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" v-model="model.draft" maxlength="100" aria-label="搜索解析关键词"
+          :placeholder="model.scope === 'saved' ? '搜索已收藏的解析' : '搜索本题解析'" @search="!model.draft && model.search && $emit('filter',{search:''})">
+        <button type="submit" :disabled="busy">搜索</button>
+      </form>
+      <div class="plaza-tools">
+        <template v-if="model.scope !== 'saved'">
+          <button :aria-pressed="model.scope === 'question'" @click="$emit('filter', {scope:'question'})">全部</button>
+          <button :aria-pressed="model.scope === 'mine'" @click="$emit('filter', {scope:'mine'})">我的发布</button>
+          <button @click="$emit('bookmarks')" :disabled="busy">我的收藏</button>
+        </template>
+        <span v-else>共 {{ model.total }} 条收藏</span>
+        <select aria-label="排列顺序" :value="model.sort" @change="$emit('filter',{sort:$event.target.value})">
+          <option value="popular">最多赞</option>
+          <option value="latest">{{ model.scope === 'saved' ? '最近收藏' : '最新发布' }}</option>
+        </select>
+      </div>
+      <button v-if="model.search" class="plaza-term" @click="model.draft = ''; $emit('filter',{search:''})">
+        清除搜索「{{ model.search }}」 ×
+      </button>
+      <p v-if="loading" role="status">正在读取解析…</p>
+      <p v-else-if="model.error" role="alert">加载失败，<button @click="$emit('filter',{page:model.page})">重新加载</button></p>
+      <p v-else-if="!publicNotes.length" role="status">
+        {{ model.search ? '没有匹配的解析，试试其他关键词。' : model.scope === 'saved' ? '点解析下方的收藏，就能在这里找到它。' : model.scope === 'mine' ? '你还没有发布这道题的解析。' : '暂无解析，欢迎从「我的笔记」分享解题思路。' }}
+      </p>
+      <div v-else>
+        <article v-for="(pn, index) in publicNotes" :key="pn.id" class="plaza-card">
+          <div class="plaza-byline">
+            <span aria-hidden="true">{{ (pn.display_name || '学').charAt(0) }}</span>
+            <strong>{{ pn.display_name }}</strong>
+            <time :datetime="pn.created_at">{{ new Date(pn.created_at).toLocaleDateString() }}</time>
+          </div>
+          <div v-if="model.scope === 'saved'" class="plaza-question">{{ pn.question }}</div>
+          <div class="plaza-content">{{ pn.content }}</div>
+          <div class="plaza-actions">
+            <button v-if="pn.isMine && model.scope !== 'saved'" class="plaza-withdraw" @click="$emit('withdraw', pn)" :disabled="busy">撤回公开版</button>
+            <button :aria-pressed="pn.isLikedByMe" :disabled="pn.liking" @click="$emit('like', pn)" aria-label="点赞">
+              <svg width="16" height="16" :fill="pn.isLikedByMe ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
+              </svg>{{ pn.likes || '赞' }}
+            </button>
+            <button :aria-pressed="pn.isSaved" :disabled="pn.saving" @click="$emit('bookmark', pn)">
+              <svg width="16" height="16" :fill="pn.isSaved ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 4q0-2 2-2h10q2 0 2 2v17l-7-5-7 5z"/>
+              </svg>{{ pn.isSaved ? '已收藏' : '收藏' }}
+            </button>
+          </div>
+        </article>
+        <nav v-if="model.pages > 1" aria-label="解析翻页" class="plaza-pages">
+          <button :disabled="model.page <= 1" @click="$emit('filter',{ page:model.page-1 })">上一页</button>
+          <span aria-live="polite">第 {{ model.page }} / {{ model.pages }} 页</span>
+          <button :disabled="model.page >= model.pages" @click="$emit('filter',{ page:model.page+1 })">下一页</button>
+        </nav>
+      </div>
+      <div v-if="model.message" role="alert" class="text-sm text-rose-500">{{ model.message }}</div>
+    </section>
+  </template>
+
   <div id="app" class="max-w-7xl mx-auto p-4">
     <!-- 全局 Toast 提示 -->
     <div v-cloak v-if="toastInfo.show"
@@ -877,6 +982,10 @@
               <button @click="showAccountModal = true; showUserMenu = false"
                 class="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 transition flex items-center gap-2 font-medium">
                 ⚙️ 账号管理
+              </button>
+              <button @click="openBookmarks" :disabled="publicNoteBusy"
+                class="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 font-medium">
+                🔖 我的收藏
               </button>
               <button @click="logout(); showUserMenu = false"
                 class="w-full text-left px-4 py-2.5 text-sm hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 dark:text-red-400 transition flex items-center gap-2 font-medium">
@@ -1128,6 +1237,18 @@
     </div>
 
     <!-- 账号管理弹窗 -->
+    <dialog v-if="plaza.scope === 'saved'" ref="bookmarkDialog" class="bookmark-dialog"
+      aria-labelledby="bookmarks-heading" @close="closeBookmarks" @click.self="bookmarkDialog.close()">
+      <div class="p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h2 id="bookmarks-heading" class="text-lg font-bold">我的收藏</h2>
+          <button class="text-sm font-bold px-3 py-2" @click="bookmarkDialog.close()">关闭</button>
+        </div>
+        <note-results :model="plaza" :public-notes="publicNotes" :loading="isLoadingPublicNotes" :busy="publicNoteBusy"
+        @filter="updatePlaza" @bookmarks="openBookmarks" @like="toggleLike" @bookmark="toggleBookmark" @withdraw="withdrawNote"></note-results>
+      </div>
+    </dialog>
+
     <div v-cloak v-if="showAccountModal"
       class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 fade-enter-active p-4">
       <div
@@ -1645,9 +1766,9 @@
                 :class="noteTab === 'public' ? 'border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'"
                 class="pb-2 px-4 text-sm transition flex items-center gap-1">
                 解题广场
-                <span v-if="publicNotes.length"
+                <span v-if="plaza.scope !== 'saved' && plaza.total"
                   class="bg-emerald-100 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 text-[10px] px-1.5 py-0.5 rounded-full font-bold">{{
-                  publicNotes.length }}</span>
+                  plaza.total }}</span>
               </button>
             </div>
 
@@ -1678,68 +1799,14 @@
             </div>
 
             <!-- 解题广场区 -->
-            <div v-if="noteTab === 'public'"
-              class="bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-xl p-3 min-h-[100px]">
-              <div v-if="isLoadingPublicNotes" class="h-full flex items-center justify-center py-4">
-                <span class="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-2">
-                  <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
-                    </circle>
-                    <path class="opacity-75" fill="currentColor"
-                      d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-                    </path>
-                  </svg>
-                  加载中...
-                </span>
+            <template v-if="noteTab === 'public'">
+              <div v-if="!currentUser" class="text-center py-6 text-sm text-slate-500">
+                登录后可以查看、收藏同学们的解析。
+                <button @click="openAuthModal('login')" class="font-bold text-emerald-600">点击登录</button>
               </div>
-              <div v-else-if="!currentUser" class="h-full flex flex-col items-center justify-center py-4">
-                <p class="text-sm text-slate-500 dark:text-slate-400 mb-2">登录后即可查看同学们的优质解析 🚀</p>
-                <button @click="openAuthModal('login')"
-                  class="text-xs bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 px-3 py-1.5 rounded-lg hover:bg-indigo-200 dark:hover:bg-indigo-900/50 transition font-bold">点击登录</button>
-              </div>
-              <div v-else-if="publicNotes.length === 0" class="h-full flex items-center justify-center py-4">
-                <span class="text-sm text-slate-500 dark:text-slate-400">还没有人分享笔记，快来抢沙发吧！🛋️</span>
-              </div>
-              <div v-else class="space-y-3 max-h-[300px] overflow-y-auto pr-1 custom-scrollbar">
-                <div v-for="(pn, index) in publicNotes" :key="pn.id" v-show="showAllNotes || index < 3"
-                  class="bg-white dark:bg-slate-800 p-3 rounded-lg border border-slate-100 dark:border-slate-700 shadow-sm transition-colors">
-                  <div class="flex justify-between items-center mb-1.5">
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                        <span
-                          class="w-5 h-5 rounded-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-white text-[10px]">{{
-                          (pn.display_name || '学').charAt(0) }}</span>
-                        {{ pn.display_name }}
-                      </span>
-                      <span class="text-[10px] text-slate-400">{{ new Date(pn.created_at).toLocaleDateString()
-                        }}</span>
-                    </div>
-                    <button v-if="pn.isMine" @click="withdrawNote(pn)" :disabled="publicNoteBusy"
-                      class="ml-auto mr-2 text-xs py-2 text-rose-600 dark:text-rose-300 disabled:opacity-50">撤回公开版</button>
-                    <button @click.stop="toggleLike(pn)"
-                      class="flex items-center gap-1 px-2 py-1 rounded-full text-xs font-bold transition-colors"
-                      :class="pn.isLikedByMe ? 'bg-rose-50 dark:bg-rose-900/30 text-rose-500' : 'bg-slate-50 dark:bg-slate-700 text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-600'">
-                      <svg class="w-3.5 h-3.5"
-                        :class="pn.isLikedByMe ? 'fill-current' : 'fill-none stroke-current stroke-2'"
-                        viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
-                        <path
-                          d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78v0z">
-                        </path>
-                      </svg>
-                      <span>{{ pn.likes > 0 ? pn.likes : '赞' }}</span>
-                    </button>
-                  </div>
-                  <div class="text-sm text-slate-600 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">{{
-                    pn.content }}</div>
-                </div>
-                <div v-if="publicNotes.length > 3" class="text-center pt-1">
-                  <button @click="showAllNotes = !showAllNotes"
-                    class="text-xs text-indigo-500 hover:text-indigo-700 dark:hover:text-indigo-400 font-bold transition">
-                    {{ showAllNotes ? '收起分享笔记 ▲' : `查看全部 ${publicNotes.length} 条笔记 ▼` }}
-                  </button>
-                </div>
-              </div>
-            </div>
+              <note-results v-else-if="plaza.scope !== 'saved'" :model="plaza" :public-notes="publicNotes" :loading="isLoadingPublicNotes" :busy="publicNoteBusy"
+        @filter="updatePlaza" @bookmarks="openBookmarks" @like="toggleLike" @bookmark="toggleBookmark" @withdraw="withdrawNote"></note-results>
+            </template>
           </div>
         </div>
       </div>
@@ -1912,6 +1979,13 @@
       }).catch(() => null);
 
       createApp({
+        components: {
+          NoteResults: {
+            template: "#note-results",
+            props: ["model", "publicNotes", "loading", "busy"],
+            emits: ["filter", "bookmarks", "like", "bookmark", "withdraw"],
+          },
+        },
         setup() {
           const knownQuestionIds = new Set([
             ...(window.QUESTIONS_DATA || []),
@@ -3154,7 +3228,7 @@
             publicNoteBusy.value = false;
             isLoadingPublicNotes.value = false;
             publicNotes.value = [];
-            showAllNotes.value = false;
+            plaza.value = newPlaza();
             nextTick(() => {
               if (textarea.value) textarea.value.style.height = "auto";
             });
@@ -3189,7 +3263,7 @@
             publicNoteBusy.value = false;
             isLoadingPublicNotes.value = false;
             publicNotes.value = [];
-            showAllNotes.value = false;
+            plaza.value = newPlaza();
             nextTick(() => {
               if (textarea.value) textarea.value.style.height = "auto";
             });
@@ -3518,6 +3592,7 @@
           };
 
           const isKeyboardBlockingOverlayOpen = () =>
+            plaza.value.scope === "saved" ||
             showAnnouncement.value ||
             showUpdateLogs.value ||
             showExportModal.value ||
@@ -4011,49 +4086,104 @@
 
           const withdrawNote = note => {
             if (!note.isMine || note.question_id !== currentQuestion.value.id) return;
-            if (!window.confirm("撤回这条公开笔记及其点赞？私人笔记将保留。")) return;
+            if (!window.confirm("撤回这条公开笔记及其点赞和收藏？私人笔记将保留。")) return;
             return changePublication("withdraw", { p_note_id: note.id });
           };
 
-          const showAllNotes = ref(false);
+          const newPlaza = (scope = "question") => {
+            return { scope, sort: scope === "saved" ? "latest" : "popular", search: "", draft: "",
+              total: 0, page: 1, pages: 1, error: false, message: "" };
+          };
+          const plaza = ref(newPlaza());
+          const bookmarkDialog = ref(null);
+          const noteQuestions = new Map([...(window.QUESTIONS_DATA || []), ...(window.MAYUAN_QUESTIONS_DATA || [])]
+            .map(q => [q.id, q.question_content]));
 
           const fetchPublicNotes = async () => {
             if (isAuthTransitioning.value || publicNoteBusy.value) return;
+            const model = plaza.value;
             const read = ++publicNoteRead;
             const requestVersion = authTransitionVersion;
-            const q = currentQuestion.value;
-            if (!q || !q.id || !supabaseClient) return;
-            if (!currentUser.value) {
-              publicNotes.value = [];
-              return;
-            }
-
+            const qid = currentQuestion.value?.id;
+            const current = () => read === publicNoteRead && requestVersion === authTransitionVersion &&
+              model === plaza.value && currentQuestion.value?.id === qid;
+            publicNotes.value = [];
+            if (!currentUser.value || !supabaseClient || (!qid && model.scope !== "saved")) return;
             isLoadingPublicNotes.value = true;
+            model.error = false;
+            model.message = "";
             try {
-              const { data, error } = await supabaseClient.rpc('get_public_notes', {
-                p_question_id: q.id
-              });
-              if (read !== publicNoteRead || requestVersion !== authTransitionVersion || currentQuestion.value.id !== q.id) return;
+              const { data, error } = await progressRequest(signal =>
+                supabaseClient.rpc('browse_public_notes', {
+                  p_question_id: model.scope === "saved" ? null : qid,
+                  p_search: model.search, p_sort: model.sort, p_scope: model.scope, p_page: model.page,
+                }).abortSignal(signal));
+              if (!current()) return;
               if (error) throw error;
-
-              publicNotes.value = (data || []).map(note => ({
-                id: note.id,
-                question_id: note.question_id,
-                display_name: note.display_name,
-                content: note.content,
-                created_at: note.created_at,
-                likes: note.likes || 0,
-                isMine: Boolean(note.is_mine),
-                isLikedByMe: Boolean(note.is_liked_by_me)
-              }));
-            } catch (err) {
-              if (read !== publicNoteRead || requestVersion !== authTransitionVersion || currentQuestion.value.id !== q.id) return;
-              console.error("加载公开笔记失败:", err);
-              showToast("公开笔记加载失败，请稍后重试。", "error");
-            } finally {
-              if (read === publicNoteRead && requestVersion === authTransitionVersion && currentQuestion.value.id === q.id) {
-                isLoadingPublicNotes.value = false;
+              model.total = data.total;
+              model.pages = Math.max(1, Math.ceil(data.total / 3));
+              if (model.page > model.pages) {
+                model.page = model.pages;
+                return fetchPublicNotes();
               }
+              publicNotes.value = data.items.map(note => ({
+                id: note.id, question_id: note.question_id,
+                question: noteQuestions.get(note.question_id) || note.question_id,
+                display_name: note.display_name, content: note.content, created_at: note.created_at,
+                likes: note.likes || 0, isMine: Boolean(note.is_mine),
+                isLikedByMe: Boolean(note.is_liked_by_me), isSaved: Boolean(note.is_saved),
+              }));
+            } catch {
+              if (current()) model.error = true;
+            } finally {
+              if (current()) isLoadingPublicNotes.value = false;
+            }
+          };
+
+          const updatePlaza = async (options) => {
+            if (publicNoteBusy.value) return;
+            Object.assign(plaza.value, { page: 1 }, options);
+            const panel = bookmarkDialog.value || document.querySelector(".plaza");
+            if (options.page && panel) panel.scrollIntoView({ block: "start" });
+            if (bookmarkDialog.value) bookmarkDialog.value.scrollTop = 0;
+            await fetchPublicNotes();
+          };
+
+          const openBookmarks = () => {
+            if (isAuthTransitioning.value || !currentUser.value || publicNoteBusy.value || plaza.value.scope === "saved") return;
+            showUserMenu.value = false;
+            plaza.value = { ...newPlaza("saved"), previous: plaza.value };
+            nextTick(() => bookmarkDialog.value?.showModal());
+            fetchPublicNotes();
+          };
+
+          const closeBookmarks = () => {
+            if (plaza.value.scope !== "saved") return;
+            publicNoteRead++;
+            publicNotes.value = [];
+            isLoadingPublicNotes.value = false;
+            plaza.value = plaza.value.previous;
+            if (showNote.value && noteTab.value === "public") fetchPublicNotes();
+          };
+
+          const toggleBookmark = async (note) => {
+            if (note.saving || !currentUser.value || !supabaseClient || isAuthTransitioning.value) return;
+            const model = plaza.value;
+            note.saving = true;
+            model.message = "";
+            try {
+              const { data, error } = await progressRequest(signal =>
+                supabaseClient.rpc('set_note_bookmark', { p_note_id: note.id, p_saved: !note.isSaved }).abortSignal(signal));
+              if (error || typeof data !== "boolean") throw error;
+              note.isSaved = data;
+              if (model === plaza.value && model.scope === "saved") await fetchPublicNotes();
+              else if (model !== plaza.value && currentUser.value && (plaza.value.scope === "saved" || noteTab.value === "public")) {
+                if (plaza.value.previous === model || model.previous === plaza.value) await fetchPublicNotes();
+              }
+            } catch {
+              model.message = "未能确认收藏状态，请刷新后重试。";
+            } finally {
+              note.saving = false;
             }
           };
 
@@ -4063,6 +4193,10 @@
               return;
             }
 
+            if (note.liking || isAuthTransitioning.value) return;
+            const model = plaza.value;
+            model.message = "";
+            note.liking = true;
             // 乐观更新 UI
             const originalLiked = note.isLikedByMe;
             const originalLikes = note.likes;
@@ -4083,7 +4217,9 @@
               // 发生错误，回滚 UI 状态
               note.isLikedByMe = originalLiked;
               note.likes = originalLikes;
-              alert("点赞失败，请稍后重试");
+              model.message = "点赞失败，请稍后重试。";
+            } finally {
+              note.liking = false;
             }
           };
 
@@ -4210,7 +4346,7 @@
             toggleTag,
             noteTab,
             publicNotes,
-            showAllNotes,
+            plaza, updatePlaza, openBookmarks, closeBookmarks, bookmarkDialog, toggleBookmark,
             isLoadingPublicNotes,
             toggleLike,
             toggleNoteArea,

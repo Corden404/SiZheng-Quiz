@@ -17,7 +17,7 @@ function app() {
   const ref = value => ({ value });
   const state = { ...security, publicNoteRead: 0, authTransitionVersion: 0, quizHistoryEpoch: 0,
     ProgressSync: require("../src/progress-sync.js"), progressSync: null, noteBase: "", AbortController,
-    knownQuestionIds: new Set(["q1"]),
+    knownQuestionIds: new Set(["q1"]), noteQuestions: new Map([["q1", "Question"]]),
     setTimeout(fn, ms) { state.timeout = { fn, ms }; }, clearTimeout() {},
     quizHistoryDepth: 2, questionTouchStart: { x: 1 }, questionCardAnimationTimer: 123,
     localStorage: { getItem: () => null, keys: () => [] }, mergeProgressToQuestions() {},
@@ -36,7 +36,7 @@ function app() {
     userSelection: ["A"], userInputText: "private answer", hasSubmitted: true, isCorrect: true,
     subjectiveStatus: "correct", showErrorCount: true, showNote: true, noteTab: "public",
     noteContent: "private note", publicNoteBusy: false, publicNotes: [{ content: "old" }],
-    showAllNotes: true, textarea: null,
+    plaza: { scope: "question", page: 1, search: "", sort: "popular" }, textarea: null,
     questionCardOffsetX: 40, questionCardTransitionMs: 220, questionCardViewportMinHeight: "400px",
     isQuestionCardAnimating: true, allQuestions: [{ id: "q1", chapter: "one", type: "choice" }],
     selectedChapters: ["one"], selectedTypes: ["choice"], selectedQuestionTags: ["global_mistake"],
@@ -47,7 +47,7 @@ function app() {
   const names = ["resetIdentityBoundView", "resetQuestionState", "resetQuestionCardMotion",
     "clearQuestionCardAnimationTimer", "applyAuthSession", "logout", "startQuiz",
     "progressRequest", "restoreCloudProgress", "saveProgress",
-    "saveNote", "publishNote", "changePublication", "withdrawNote", "fetchPublicNotes", "reportToGlobalStats", "selectOption", "nextQuestion", "handleQuizHistoryPop"];
+    "saveNote", "publishNote", "changePublication", "withdrawNote", "newPlaza", "fetchPublicNotes", "toggleBookmark", "reportToGlobalStats", "selectOption", "nextQuestion", "handleQuizHistoryPop"];
   vm.createContext(state);
   vm.runInContext(names.map(source).join("\n") + `\nglobalThis.api = { ${names.join(",")} };`, state);
   return state;
@@ -88,10 +88,10 @@ test("a pending global-mistake lookup cannot restart the previous user's quiz", 
 test("late public-note results cannot restore the previous identity's view", async () => {
   const s = app();
   let resolve;
-  s.supabaseClient.rpc = () => new Promise(done => { resolve = done; });
+  s.supabaseClient.rpc = () => ({ abortSignal: () => new Promise(done => { resolve = done; }) });
   const fetch = s.api.fetchPublicNotes();
   await s.api.logout();
-  resolve({ data: [{ id: "note", content: "old", is_mine: true }], error: null });
+  resolve({ data: {total: 1, items: [{ id: "note", content: "old", is_mine: true }]}, error: null });
   await fetch;
   assert.equal(s.publicNotes.value.length, 0);
   assert.equal(s.publicNoteBusy.value, false);
@@ -103,21 +103,21 @@ test("a delayed publication lookup cannot turn private save into publication", a
   const calls = [];
   s.supabaseClient.rpc = name => {
     calls.push(name);
-    return new Promise(resolve => { release = resolve; });
+    return { abortSignal: () => new Promise(resolve => { release = resolve; }) };
   };
   const pending = s.api.fetchPublicNotes();
   s.noteTab.value = "private";
   s.noteContent.value = "only me";
-  release({ data: [{ id: "n", question_id: "q1", content: "old", is_mine: true }] });
+  release({ data: { total: 1, items: [{ id: "n", question_id: "q1", content: "old", is_mine: true }] } });
   await pending;
   s.localStorage.setItem = () => {};
   s.api.saveNote();
   assert.equal(s.userProgress.value.notes.q1, "only me");
-  assert.deepEqual(calls, ["get_public_notes"]);
+  assert.deepEqual(calls, ["browse_public_notes"]);
   assert.doesNotMatch(html, /shareToPublic/);
   s.window.confirm = () => false;
   s.api.publishNote();
-  assert.deepEqual(calls, ["get_public_notes"]);
+  assert.deepEqual(calls, ["browse_public_notes"]);
   s.window.confirm = () => true;
   s.supabaseClient.rpc = (name, params) => {
     calls.push([name, { ...params }]);
@@ -202,4 +202,40 @@ test("late progress populates an untouched note editor but never replaces a draf
     assert.equal(s.noteContent.value, draft || "cloud");
     s.progressSync.close();
   }
+});
+
+test("plaza ignores a slower page after changing the search", async () => {
+  const s = app();
+  const requests = [];
+  s.supabaseClient.rpc = (name, params) => ({
+    abortSignal: () => new Promise(resolve => requests.push({ name, params, resolve })),
+  });
+  const first = s.api.fetchPublicNotes();
+  s.plaza.value.search = "word";
+  const second = s.api.fetchPublicNotes();
+  assert.equal(requests[1].params.p_search, "word");
+  requests[1].resolve({ data: { total: 4, items: [{ id: "new", is_saved: true }] } });
+  await second;
+  requests[0].resolve({ data: { total: 0, items: [] } });
+  await first;
+  assert.equal(s.publicNotes.value[0].id, "new");
+  assert.equal(s.publicNotes.value[0].isSaved, true);
+  assert.equal(s.plaza.value.pages, 2);
+});
+
+test("removing the last saved item goes back a page and guards duplicate clicks", async () => {
+  const s = app();
+  s.plaza.value = { ...s.api.newPlaza("saved"), page: 2 };
+  s.queue.value = [];
+  const note = { id: "n", isSaved: true };
+  const calls = [];
+  s.supabaseClient.rpc = (name, params) => {
+    calls.push([name,params.p_page]);
+    return { abortSignal: async () => ({ data: name === "set_note_bookmark" ? false :
+      { total: 3, items: params.p_page === 2 ? [] : [{ id: "kept" }] } }) };
+  };
+  await Promise.all([s.api.toggleBookmark(note), s.api.toggleBookmark(note)]);
+  assert.deepEqual(calls, [["set_note_bookmark", undefined], ["browse_public_notes", 2], ["browse_public_notes", 1]]);
+  assert.equal(s.plaza.value.page, 1);
+  assert.equal(s.publicNotes.value[0].id, "kept");
 });
