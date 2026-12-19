@@ -57,12 +57,10 @@ test("shows the global mistake threshold only when its tag is selected", () => {
   assert.match(html, /v-model\.number="globalMistakeMinRate"/);
 });
 
-test("setup summary includes both mode and question tags", () => {
-  assert.match(
-    html,
-    /\{\{ modeLabels\[mode\] \|\| mode \}\} · \{\{ selectedQuestionTagSummary \}\}/,
-  );
-  assert.match(html, /QuestionTags\.getQuestionTagSummary/);
+test("practice controls do not repeat the filter summary and reset stays accessible", () => {
+  const home = html.slice(html.indexOf("<!-- 科目切换 Tab -->"), html.indexOf("<!-- 2. 刷题页面"));
+  assert.doesNotMatch(home, /poolSize|modeLabels|selectedQuestionTagSummary|种题型/);
+  assert.match(home, /<footer class="study-footer">\s*<button @click="resetFilters">重置筛选<\/button>/);
 });
 
 test("fetches global IDs before shared tag filtering and randomization", () => {

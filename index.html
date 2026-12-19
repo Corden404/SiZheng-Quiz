@@ -1336,90 +1336,85 @@
         </div>
       </div>
 
-      <!-- CTA 按钮：分体式设计 (3:1) -->
-      <div
-        class="flex rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(14,146,104,0.3)] transition-all duration-300 hover:shadow-[0_12px_40px_rgba(14,146,104,0.45)] hover:-translate-y-0.5 mt-4 sm:mt-5">
-        <!-- 左侧：常规刷题 (占比 3) -->
-        <button id="guide-start" @click="startQuiz(false)"
-          :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
-          class="flex-[3] bg-gradient-to-r from-[#0e9268] to-[#1ab47f] text-white font-extrabold py-4 text-lg flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all">
-          <svg v-if="isStartingQuiz" class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg"
-            fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-            </path>
-          </svg>
-          {{ isStartingQuiz ? '正在拉取数据...' : '开始刷题' }}
-        </button>
+      <section class="practice-panel" aria-label="练习操作">
+        <div class="flex">
+          <!-- 左侧：常规刷题 (占比 3) -->
+          <button id="guide-start" @click="startQuiz(false)"
+            :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
+            class="flex-[3] bg-gradient-to-r from-[#0e9268] to-[#1ab47f] text-white font-extrabold py-4 text-lg flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all">
+            <svg v-if="isStartingQuiz" class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg"
+              fill="none" viewBox="0 0 24 24">
+              <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+              <path class="opacity-75" fill="currentColor"
+                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+              </path>
+            </svg>
+            {{ isStartingQuiz ? '正在拉取数据...' : '开始刷题' }}
+          </button>
 
-        <!-- 中间分隔线 -->
-        <div class="w-px bg-white/30 self-stretch z-10 relative"></div>
+          <!-- 中间分隔线 -->
+          <div class="w-px bg-white/30 self-stretch z-10 relative"></div>
 
-        <!-- 右侧：开始背题 (占比 1) -->
-        <button @click="startQuiz(true)"
-          :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
-          class="flex-[1] bg-gradient-to-r from-cyan-700 to-teal-700 text-white font-extrabold py-4 text-sm sm:text-lg flex justify-center items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all"
-          title="背题模式：直接显示答案与解析，不计对错">
-          <span class="tracking-widest">开始背题</span>
-        </button>
-      </div>
-      <div class="study-actions">
-        <button class="study-detail" @click="openChapters" aria-haspopup="dialog" :aria-expanded="progressOpen">
-          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2">
-            <path d="M3 3v18h18M7 14l4-5 4 3 6-8M16 4h5v5"/>
-          </svg>
-          学习进度
-          <span v-if="studyState.failed || studyState.temporary" aria-label="学习记录异常">!</span>
-        </button>
-        <button class="resume-button" @click="resumeQuiz"
-          :disabled="!canResume || isStartingQuiz" :aria-describedby="canResume ? 'resume-info' : undefined"
-          :title="canResume ? sessionSummary(sessionView.snapshot) : sessionView.conflict ? '请先选择要保留的记录' : sessionExpired ? '题库版本不匹配' : '本科目暂无未完成的练习'">
-          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
-          </svg>
-          继续上次练习
-        </button>
-      </div>
+          <!-- 右侧：开始背题 (占比 1) -->
+          <button @click="startQuiz(true)"
+            :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
+            class="flex-[1] bg-gradient-to-r from-cyan-700 to-teal-700 text-white font-extrabold py-4 text-sm sm:text-lg flex justify-center items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all"
+            title="背题模式：直接显示答案与解析，不计对错">
+            <span class="tracking-widest">开始背题</span>
+          </button>
+        </div>
+        <div class="study-actions">
+          <button class="study-detail" @click="openChapters" aria-haspopup="dialog" :aria-expanded="progressOpen">
+            <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2">
+              <path d="M3 3v18h18M7 14l4-5 4 3 6-8M16 4h5v5"/>
+            </svg>
+            学习进度
+            <span v-if="studyState.failed || studyState.temporary" aria-label="学习记录异常">!</span>
+          </button>
+          <button class="resume-button" @click="resumeQuiz"
+            :disabled="!canResume || isStartingQuiz" :aria-describedby="canResume ? 'resume-info' : undefined"
+            :title="canResume ? sessionSummary(sessionView.snapshot) : sessionView.conflict ? '请先选择要保留的记录' : sessionExpired ? '题库版本不匹配' : '本科目暂无未完成的练习'">
+            <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
+            </svg>
+            继续上次练习
+          </button>
+        </div>
 
-      <section v-if="sessionView.conflict || sessionView.snapshot || sessionExpired || sessionView.pending || sessionView.status === 'offline'"
-        aria-label="续练记录" class="resume-block text-slate-600 dark:text-slate-300"
-        :class="{ 'resume-conflict': sessionView.conflict }">
-        <template v-if="sessionView.conflict">
-          <h2 class="font-bold">两台设备的练习不同，请选择要保留的记录</h2>
-          <div class="grid sm:grid-cols-2 gap-3 mt-3">
-            <div v-for="(record, i) in [sessionView, sessionView.conflict]" :key="i"
-              class="rounded-xl bg-white dark:bg-surface-900 p-3 text-sm">
-              <p class="font-bold">{{ i ? '云端' : '本机' }} · {{ sessionTime(record.updatedAt) }}</p>
-              <p class="my-2">{{ record.invalid ? '题库版本不匹配' : sessionSummary(record.snapshot) }}</p>
-              <button @click="resolveSession(i === 0)"
-                class="font-bold py-2 text-brand-800 dark:text-brand-300 underline">{{ i ? '采用云端记录' : '保留本机记录' }}</button>
+        <section v-if="sessionView.conflict || sessionView.snapshot || sessionExpired || sessionView.pending || sessionView.status === 'offline'"
+          aria-label="续练记录" class="resume-block text-slate-600 dark:text-slate-300"
+          :class="{ 'resume-conflict': sessionView.conflict }">
+          <template v-if="sessionView.conflict">
+            <h2 class="font-bold">两台设备的练习不同，请选择要保留的记录</h2>
+            <div class="grid sm:grid-cols-2 gap-3 mt-3">
+              <div v-for="(record, i) in [sessionView, sessionView.conflict]" :key="i"
+                class="rounded-xl bg-white dark:bg-surface-900 p-3 text-sm">
+                <p class="font-bold">{{ i ? '云端' : '本机' }} · {{ sessionTime(record.updatedAt) }}</p>
+                <p class="my-2">{{ record.invalid ? '题库版本不匹配' : sessionSummary(record.snapshot) }}</p>
+                <button @click="resolveSession(i === 0)"
+                  class="font-bold py-2 text-brand-800 dark:text-brand-300 underline">{{ i ? '采用云端记录' : '保留本机记录' }}</button>
+              </div>
             </div>
-          </div>
-        </template>
-        <template v-else>
-          <p v-if="sessionExpired" role="alert">题库版本不匹配，请重新开始。</p>
-          <p v-else-if="canResume" id="resume-info">
-            <strong>上次练习</strong> · {{ sessionSummary(sessionView.snapshot) }} · {{ sessionTime(sessionView.updatedAt) }}
-          </p>
-          <div class="flex items-center justify-center gap-3 flex-wrap text-xs">
-            <span role="status">{{ sessionMessage }}</span>
-            <button v-if="currentUser" @click="refreshSession" :disabled="sessionView.status === 'syncing'"
-              class="py-1 underline">{{ sessionView.status === 'offline' ? '重试续练同步' : '刷新记录' }}</button>
-            <button v-if="sessionView.snapshot || sessionExpired" @click="discardSession" :disabled="isStartingQuiz" class="py-1 underline">放弃本轮</button>
-          </div>
-        </template>
+          </template>
+          <template v-else>
+            <p v-if="sessionExpired" role="alert">题库版本不匹配，请重新开始。</p>
+            <p v-else-if="canResume" id="resume-info">
+              <strong>上次练习</strong> · {{ sessionSummary(sessionView.snapshot) }} <span class="whitespace-nowrap">· {{ sessionTime(sessionView.updatedAt) }}</span>
+            </p>
+            <div class="flex items-center justify-center gap-3 flex-wrap text-xs">
+              <span role="status">{{ sessionMessage }}</span>
+              <button v-if="currentUser" @click="refreshSession" :disabled="sessionView.status === 'syncing'"
+                class="py-1 underline">{{ sessionView.status === 'offline' ? '重试续练同步' : '刷新记录' }}</button>
+              <button v-if="sessionView.snapshot || sessionExpired" @click="discardSession" :disabled="isStartingQuiz" class="py-1 underline">放弃本轮</button>
+            </div>
+          </template>
+        </section>
+        <div v-else-if="currentUser" class="resume-block text-center text-xs text-slate-500 dark:text-slate-400">
+          <button @click="refreshSession" :disabled="sessionView.status === 'syncing'" class="underline py-1">
+            {{ sessionView.status === 'syncing' ? '正在检查续练记录…' : '检查其他设备的练习' }}
+          </button>
+        </div>
       </section>
-      <div v-else-if="currentUser" class="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
-        <button @click="refreshSession" :disabled="sessionView.status === 'syncing'" class="underline py-1">
-          {{ sessionView.status === 'syncing' ? '正在检查续练记录…' : '检查其他设备的练习' }}
-        </button>
-      </div>
-      <!-- 选择摘要 -->
-      <p class="text-center text-xs text-slate-400 dark:text-slate-500 mt-3 leading-relaxed">
-        <span aria-live="polite">{{ poolSize }}</span> · {{ selectedChapters.length }} 章 · {{ selectedTypes.length }} 种题型 · {{ modeLabels[mode] || mode }} · {{ selectedQuestionTagSummary }}
-        <button @click="resetFilters" class="ml-2 text-slate-500 dark:text-slate-400 hover:underline">重置筛选</button>
-      </p>
 
       <dialog ref="chapterDialog" aria-labelledby="chapters-heading" class="study-dialog"
         @click.self="chapterDialog.close()" @close="progressOpen = false">
@@ -1532,6 +1527,7 @@
       </dialog>
 
       <footer class="study-footer">
+        <button @click="resetFilters">重置筛选</button>
         <button @click="startGuide">使用指南</button>
         <button @click="showIntro">使用说明</button>
         <a href="privacy.html" target="_blank" rel="noopener">隐私与免责声明</a>
@@ -2780,9 +2776,6 @@
             { value: "key", label: "重点练习", icon: "📌" },
             { value: "hard", label: "难记练习", icon: "🧠" },
           ];
-          const selectedQuestionTagSummary = computed(() =>
-            QuestionTags.getQuestionTagSummary(selectedQuestionTags.value),
-          );
           const isMemorizeMode = ref(false); // 新增：全局背题模式开关
           const randomCount = ref(20);
           const dismissCountWarning = () => {
@@ -2810,12 +2803,6 @@
             { value: "mistake", label: "按错题次数" },
             { value: "type", label: "按题型" },
           ];
-
-          // Mode labels for display
-          const modeLabels = {
-            sequence: "顺序练习",
-            random: "随机抽题",
-          };
 
           // Type icon mapping
           const getTypeIcon = (type) => {
@@ -4423,16 +4410,6 @@
               mode: mode.value, count: randomCount.value, mistakes: mistakeMinCount.value, rate: globalMistakeMinRate.value,
             }));
           }, { deep: true });
-          const poolSize = computed(() => {
-            const pool = allQuestions.value.filter(q =>
-              selectedChapters.value.includes(q.chapter) && selectedTypes.value.includes(q.type));
-            if (!pool.length) return "请选择章节和题型";
-            if (selectedQuestionTags.value.includes("global_mistake")) return "开始时查询全网易错";
-            const size = QuestionTags.filterQuestionsByTags(pool, selectedQuestionTags.value, mistakeMinCount.value).length;
-            if (mode.value !== "random") return "共 " + size + " 题";
-            if (!Number.isSafeInteger(randomCount.value) || randomCount.value < 1) return "请输入正整数";
-            return "抽 " + Math.min(size, randomCount.value) + " / " + size + " 题";
-          });
           const startSubset = items => {
             if (isAuthTransitioning.value || isStartingQuiz.value || !items.length || !canStartRound()) return;
             chapterDialog.value?.close();
@@ -4654,8 +4631,7 @@
             mode,
             selectedQuestionTags,
             questionTagOptions,
-            selectedQuestionTagSummary,
-            startGuide, showIntro, resetFilters, poolSize,
+            startGuide, showIntro, resetFilters,
             reviewWrong, reviewUnanswered, startSubset,
             study, studyState, refreshStudy, chapterDialog, openChapters, practiceChapter,
             progressOpen, chapterChart, chartSelection, focusChapter, moveChapter,
@@ -4755,7 +4731,6 @@
             tagButtonClass,
             stats,
             accuracy,
-            modeLabels,
             getTypeIcon,
             currentSubject,
             chooseSubject,

@@ -67,7 +67,10 @@ test("the Vue subject picker renders a saved round and restores live quiz state 
   assert.match(home, /继续上次练习/);
   assert.equal(after.ui.canResume.value, true);
   assert.doesNotMatch(home, /class="resume-button" disabled/);
-  assert.match(home, /第 2 \/ 2 题 · 已答 1/);
+  const panel = home.slice(home.indexOf('<section class="practice-panel"'), home.lastIndexOf("</section>"));
+  for (const label of ["开始刷题","开始背题","学习进度","继续上次练习","第 2 / 2 题 · 已答 1","放弃本轮"]) {
+    assert.ok(panel.includes(label), label);
+  }
   await after.ui.chooseSubject("mayuan");
   assert.match(await after.render(), /可续练/);
   assert.equal(after.ui.canResume.value, false);
@@ -128,7 +131,8 @@ test("filter settings are scoped by subject, survive a reload, and can be reset"
   first.scope.stop();
   const second = await guest(disk);
   assert.equal(second.ui.mode.value,"random");
-  assert.match(second.ui.poolSize.value,/1 \/ 1/);
+  assert.equal(second.ui.randomCount.value, 1);
+  assert.deepEqual([...second.ui.selectedTypes.value], ["简答题"]);
   second.ui.resetFilters();
   assert.equal(second.ui.mode.value,"sequence");
   assert.equal(second.ui.selectedTypes.value.length,2);

@@ -131,46 +131,49 @@ body:has(.study-dialog[open]) {overflow:hidden}
 .round-actions b { font-size:13px; padding:2px 8px; border-radius:20px; background:#86c7af40; margin-left:4px }
 .round-actions button:hover,.chapter-line button:not(:disabled):hover { filter: brightness(.94) }
 
-/* Secondary actions sit directly below the original split start button. */
+/* One surface for starting, reviewing and resuming practice. */
+.practice-panel {
+  margin-top:16px;
+  background:var(--paper);
+  border-radius:18px;
+  overflow:hidden;
+  box-shadow:0 0 0 1px var(--hairline),0 6px 20px #0e60430d;
+}
+.practice-panel button:focus-visible {outline:2px solid var(--pine);outline-offset:-4px}
+.practice-panel>div:first-child button:focus-visible {outline-color:white}
 .study-actions {
   display:grid;
   grid-template-columns:repeat(2,minmax(0,1fr));
-  gap:12px;
-  margin-top:14px;
 }
 .study-actions button {
   display:flex;
   align-items:center;
   justify-content:center;
   gap:8px;
-  min-height:48px;
+  min-height:52px;
   padding:10px 8px;
-  background:var(--paper);
   color:var(--pine);
-  border:1px solid var(--hairline);
-  border-radius:16px;
-  box-shadow:0 1px 3px #122f2b08;
   font-weight:700;
   font-size:15px;
-  transition:background-color .2s, border-color .2s;
+  transition:background-color .2s;
 }
-.study-actions .resume-button {color:#0e7490}
+.study-actions .resume-button {color:#0e7490;border-left:1px solid var(--hairline)}
 .dark .study-actions .resume-button {color:#67e8f9}
-.study-actions button:not(:disabled):hover {background:var(--wash);border-color:var(--accent)}
-.study-actions button:disabled {cursor:not-allowed;color:var(--secondary);opacity:.62;box-shadow:none}
-.study-actions button:focus-visible,#guide-mode .peer:focus-visible+.icon-card {outline:2px solid var(--pine);outline-offset:3px}
+.study-actions button:not(:disabled):hover {background:var(--wash)}
+.study-actions button:disabled {cursor:not-allowed;color:var(--secondary)}
+#guide-mode .peer:focus-visible+.icon-card {outline:2px solid var(--pine);outline-offset:3px}
 .study-detail span {color:white;background:#c95822;border-radius:50%;padding:0 7px}
-.resume-block {margin-top:14px;text-align:center;font-size:13px}
+.resume-block {border-top:1px solid var(--hairline);padding:11px 16px;text-align:center;font-size:13px}
+.resume-block button {text-underline-offset:3px}
 .resume-block p {margin-bottom:3px}
-.resume-conflict {padding:16px;border-radius:16px;background:var(--wash);text-align:left}
+.resume-conflict {padding:16px;background:var(--wash);text-align:left}
 .study-footer {display:flex;justify-content:center;flex-wrap:wrap;gap:10px 20px;margin:20px 0 6px;font-size:12px;color:var(--secondary)}
 .study-footer>*:hover {color:var(--pine);text-decoration:underline}
 @media(max-width:639px) {
-  .study-actions {gap:9px;margin-top:12px}
-  .study-actions button {font-size:14px;gap:6px}
+  .study-actions button {min-height:48px;font-size:14px;gap:6px}
   .study-home .long-chapters {grid-template-columns:1fr}
   .study-footer {gap:8px 12px}
-  .resume-block {font-size:12px}
+  .resume-block {padding:10px 12px;font-size:12px}
 }
 @media(max-width:420px) {
   #app .glass-nav {padding:10px;gap:4px}
