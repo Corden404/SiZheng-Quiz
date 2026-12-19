@@ -1169,16 +1169,16 @@
     <!-- 1. 设置页面 (Setup Page - Redesigned) -->
     <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning" class="study-home">
       <!-- 科目切换 Tab -->
-      <div class="flex justify-center mb-4 subject-tabs">
+      <div class="subject-tabs">
         <div class="bg-slate-200/50 dark:bg-surface-800 p-1 rounded-2xl flex shadow-inner overflow-x-auto w-full sm:w-auto custom-scrollbar">
-          <button @click="chooseSubject('maogai')" :disabled="bankState.maogai === 'loading'"
+          <button :aria-pressed="currentSubject === 'maogai'" @click="chooseSubject('maogai')" :disabled="bankState.maogai === 'loading'"
             :class="currentSubject === 'maogai' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
             class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
             毛概{{ bankState.maogai === 'failed' ? ' · 重试' : bankState.maogai === 'loading' ? ' · 加载中' : '' }}
             <span v-if="bankState.maogai === 'ready' && sessionViews.maogai?.snapshot && currentSubject !== 'maogai'"
               aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
-          <button @click="chooseSubject('mayuan')" :disabled="bankState.mayuan === 'loading'"
+          <button :aria-pressed="currentSubject === 'mayuan'" @click="chooseSubject('mayuan')" :disabled="bankState.mayuan === 'loading'"
             :class="currentSubject === 'mayuan' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
             class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
             马原{{ bankState.mayuan === 'failed' ? ' · 重试' : bankState.mayuan === 'loading' ? ' · 加载中' : '' }}
@@ -1186,6 +1186,13 @@
               aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
         </div>
+        <button class="study-detail" @click="openChapters" aria-haspopup="dialog" :aria-expanded="progressOpen">
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2">
+            <path d="M3 3v18h18M7 14l4-5 4 3 6-8M16 4h5v5"/>
+          </svg>
+          学习进度
+          <span v-if="studyState.failed || studyState.temporary" aria-label="学习记录异常">!</span>
+        </button>
       </div>
 
       <section v-if="sessionView.snapshot || sessionExpired || sessionView.conflict || sessionView.pending || sessionView.status === 'offline'"
@@ -1229,54 +1236,112 @@
         </button>
       </div>
 
-      <section class="study-overview" aria-label="学习进度">
-        <div class="study-meter">
-          <div class="study-dial" :style="{ '--done': study.total.percent + '%' }">
-            <strong>{{ study.total.percent }}<small>%</small></strong>
-          </div>
-          <div>
-            <h2>学习进度</h2>
-            <p>已做 <b>{{ study.total.done }}</b> / {{ study.total.total }} 题</p>
-          </div>
-        </div>
-        <div class="study-figures">
-          <button @click="practiceChapter(null, 'new')" :disabled="study.total.total === study.total.done || isStartingQuiz"
-            title="只练还没做过的题"><span>未做</span><b>{{ study.total.total - study.total.done }}</b></button>
-          <div><span>正确率</span><b>{{ study.total.accuracy === null ? '—' : study.total.accuracy + '%' }}</b></div>
-          <button @click="practiceChapter(null, 'wrong')" :disabled="!study.total.wrong || isStartingQuiz"
-            title="练习最近一次答错的题目"><span>待巩固</span><b>{{ study.total.wrong }}</b></button>
-        </div>
-        <button class="study-detail" @click="openChapters" aria-haspopup="dialog">
-          章节进度 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 6 6 6-6 6"/></svg>
-        </button>
-      </section>
-      <p v-if="studyState.failed || studyState.temporary" class="text-xs text-amber-700 dark:text-amber-300 mb-3" role="status">
-        {{ studyState.temporary ? '存储空间不足，章节记录可能只在本页保留。' : '章节进度暂未同步，恢复连接后会自动重试。' }}
-        <button v-if="studyState.failed" @click="refreshStudy" class="underline">重试</button>
-      </p>
-      <dialog ref="chapterDialog" aria-labelledby="chapters-heading" class="study-dialog">
-        <header>
-          <div>
-            <h2 id="chapters-heading">{{ currentSubject === 'mayuan' ? '马原' : '毛概' }} · 章节进度</h2>
-            <p>按每题最近一次判分统计。背题、未自评和旧版作答不计入。</p>
-          </div>
-          <button @click="chapterDialog.close()" aria-label="关闭章节进度">×</button>
-        </header>
-        <div class="study-chapters">
-          <div v-for="(row, chapter) in study.chapters" :key="chapter" class="chapter-line">
-            <div class="flex items-baseline justify-between gap-3">
-              <h3>{{ chapter }}</h3>
-              <span class="shrink-0 tabular-nums">已做 {{ row.done }} / {{ row.total }}</span>
-            </div>
-            <div class="chapter-bar"><i :style="{ width: row.percent + '%' }"></i></div>
-            <div class="flex items-center justify-between flex-wrap gap-2">
-              <span>正确率 {{ row.accuracy === null ? '—' : row.accuracy + '%' }}</span>
-              <div class="flex gap-2 flex-wrap">
-                <button :disabled="!row.wrong" @click="practiceChapter(chapter, 'wrong')">待巩固 {{ row.wrong }}</button>
-                <button :disabled="row.done === row.total" @click="practiceChapter(chapter, 'new')">未做 {{ row.total - row.done }}</button>
-                <button @click="practiceChapter(chapter, 'all')">练本章</button>
+      <dialog ref="chapterDialog" aria-labelledby="chapters-heading" class="study-dialog"
+        @click.self="chapterDialog.close()" @close="progressOpen = false">
+        <div v-if="progressOpen" class="analysis-body">
+          <header>
+            <h2 id="chapters-heading">学习进度</h2>
+            <span>{{ currentSubject === 'mayuan' ? '马原' : '毛概' }}</span>
+            <button @click="chapterDialog.close()" aria-label="关闭学习进度" autofocus>
+              <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg>
+            </button>
+          </header>
+          <div class="analysis-content">
+            <p v-if="studyState.failed || studyState.temporary" class="study-warning" role="status">
+              {{ studyState.temporary ? '本机空间不足，记录可能只在本页保留。' : '学习进度暂未同步，联网后会自动重试。' }}
+              <button v-if="studyState.failed" @click="refreshStudy" class="underline">重试</button>
+            </p>
+            <section class="study-overview" aria-label="科目概览">
+              <div class="study-meter">
+                <div class="study-dial" :style="{ '--done': study.total.percent + '%' }">
+                  <strong>{{ study.total.percent }}<small>%</small></strong>
+                </div>
+                <div><span>已完成</span><b>{{ study.total.done }} <small>/ {{ study.total.total }} 题</small></b></div>
+              </div>
+              <div class="study-figures">
+                <div><span>正确率</span><b>{{ study.total.accuracy === null ? '—' : study.total.accuracy + '%' }}</b></div>
+                <button @click="practiceChapter(null, 'wrong')" :disabled="!study.total.wrong || isStartingQuiz" title="练习所有待巩固的题目">
+                  <span>待巩固</span><b>{{ study.total.wrong }}</b>
+                </button>
+                <button @click="practiceChapter(null, 'new')" :disabled="study.total.total === study.total.done || isStartingQuiz" title="练习所有未做题">
+                  <span>未做</span><b>{{ study.total.total - study.total.done }}</b>
+                </button>
+              </div>
+            </section>
+
+            <section aria-label="章节对比" class="study-comparison">
+              <div class="chart-heading">
+                <h3>章节对比</h3>
+                <div v-if="study.total.done" class="chart-legend" aria-hidden="true">
+                  <span><i></i>错题率</span><span><i></i>完成率</span>
+                </div>
+              </div>
+              <template v-if="study.total.done">
+                <div class="chart-plot" role="group" aria-label="各章错题率折线和完成率柱形图，可点选章节或用左右方向键切换">
+                  <div v-for="tick in [0, 25, 50, 75, 100]" :key="tick" class="chart-guide" :style="{bottom: tick + '%'}" aria-hidden="true">
+                    <span>{{ tick }}%</span>
+                  </div>
+                  <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" class="chart-line">
+                    <path :d="chapterChart.line" fill="none" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>
+                  </svg>
+                  <button v-for="(point, i) in chapterChart.points" :key="point.name" class="chart-column"
+                    :aria-pressed="chartSelection.name === point.name"
+                    :tabindex="chartSelection.name === point.name ? 0 : -1"
+                    :aria-label="point.name + '，完成率 ' + point.percent + '%，' + (point.rate === null ? '尚未作答' : '错题率 ' + point.rate + '%')"
+                    @click="focusChapter = point.name"
+                    @keydown.left.prevent="moveChapter($event, i - 1)" @keydown.right.prevent="moveChapter($event, i + 1)">
+                    <span class="chart-bar" :style="{height: point.percent + '%'}"></span>
+                    <span v-if="point.rate !== null" class="chart-dot" :style="{bottom: point.rate + '%'}">
+                      <small>{{ point.rate }}%</small>
+                    </span>
+                    <span class="chart-label">{{ point.label }}</span>
+                  </button>
+                </div>
+                <div class="chart-insight" aria-live="polite">
+                  <div>
+                    <strong>{{ chartSelection.name }}</strong>
+                    <span v-if="chartSelection.wrong && chartSelection.wrong === chapterChart.focus.wrong">待巩固最多</span>
+                  </div>
+                  <div class="chart-readout">
+                    <span>错题率 <b>{{ chartSelection.rate === null ? '—' : chartSelection.rate + '%' }}</b></span>
+                    <span>答错 {{ chartSelection.wrong }} / 已做 {{ chartSelection.done }}</span>
+                    <span>完成率 {{ chartSelection.percent }}%</span>
+                  </div>
+                  <button v-if="chartSelection.wrong" @click="practiceChapter(chartSelection.name, 'wrong')">重练错题 {{ chartSelection.wrong }} 道</button>
+                  <button v-else-if="chartSelection.done < chartSelection.total" @click="practiceChapter(chartSelection.name, 'new')">练本章未做题</button>
+                  <button v-else @click="practiceChapter(chartSelection.name, 'all')">再练本章</button>
+                </div>
+                <p class="chart-note">点选图中章节查看详情。错题率按答错题数除以已做题数计算，每题只计最近一次判分。</p>
+              </template>
+              <div v-else class="chart-empty">
+                <svg aria-hidden="true" viewBox="0 0 64 46" width="64" height="46" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+                  <path opacity=".22" stroke-width="8" d="M9 40V31M24 40V19M40 40V25M55 40V12"/>
+                  <path d="m6 22 16-12 17 7L56 3m-9 0h9v9"/>
+                </svg>
+                <strong>还没有判分记录</strong>
+                <p>完成答题或主观题自评后，这里会显示各章错题率和完成率。</p>
+              </div>
+            </section>
+
+            <div class="chart-heading"><h3>章节明细</h3><span>共 {{ chapterChart.points.length }} 章</span></div>
+            <div class="study-chapters">
+              <div v-for="row in chapterChart.points" :key="row.name" class="chapter-line">
+                <div class="chapter-summary">
+                  <div><h4>{{ row.name }}</h4><span>已做 {{ row.done }} / {{ row.total }}</span></div>
+                  <div class="chapter-bar"><i :style="{ width: row.percent + '%' }"></i></div>
+                </div>
+                <div class="chapter-rates">
+                  <span>错题率 {{ row.rate === null ? '—' : row.rate + '%' }}</span>
+                  <span>正确率 {{ row.accuracy === null ? '—' : row.accuracy + '%' }}</span>
+                </div>
+                <div class="chapter-actions">
+                  <button :disabled="!row.wrong" @click="practiceChapter(row.name, 'wrong')">待巩固 {{ row.wrong }}</button>
+                  <button :disabled="row.done === row.total" @click="practiceChapter(row.name, 'new')">未做 {{ row.total - row.done }}</button>
+                  <button @click="practiceChapter(row.name, 'all')">练本章</button>
+                </div>
               </div>
             </div>
+            <p class="chart-note">背题、未自评的主观题和旧版作答不计入学习进度。</p>
           </div>
         </div>
       </dialog>
@@ -1329,7 +1394,6 @@
               <span class="font-medium truncate text-xs sm:text-sm"
                 :class="selectedChapters.includes(chap) ? 'font-semibold' : ''">{{ chap
                 }}</span>
-              <small class="chapter-count">{{ study.chapters[chap]?.done }}/{{ study.chapters[chap]?.total }}</small>
             </button>
           </div>
         </div>
@@ -4322,7 +4386,26 @@
           const studyState = ref({ records: {} });
           const study = computed(() => StudyRecords.summarize(allQuestions.value, studyState.value.records));
           const chapterDialog = ref(null);
-          const openChapters = () => chapterDialog.value?.showModal();
+          const progressOpen = ref(false);
+          const focusChapter = ref(null);
+          const chapterChart = computed(() => StudyRecords.chapterChart(study.value));
+          const chartSelection = computed(() => chapterChart.value.points.find(row => row.name === focusChapter.value)
+            || chapterChart.value.focus);
+          const moveChapter = (event, index) => {
+            const point = chapterChart.value.points[index];
+            if (!point) return;
+            focusChapter.value = point.name;
+            event.currentTarget.parentElement.querySelectorAll(".chart-column")[index].focus({ preventScroll: true });
+          };
+          const openChapters = async () => {
+            focusChapter.value = null;
+            progressOpen.value = true;
+            await nextTick();
+            if (chapterDialog.value) {
+              chapterDialog.value.showModal();
+              chapterDialog.value.scrollTop = 0;
+            }
+          };
           const reviewWrong = computed(() => StudyRecords.review(queue.value, attempts.value, "wrong"));
           const reviewUnanswered = computed(() => StudyRecords.review(queue.value, attempts.value, "unanswered"));
 
@@ -4593,6 +4676,7 @@
             startGuide, showIntro, quickTen, resetFilters, poolSize,
             reviewWrong, reviewUnanswered, startSubset,
             study, studyState, refreshStudy, chapterDialog, openChapters, practiceChapter,
+            progressOpen, chapterChart, chartSelection, focusChapter, moveChapter,
             sessionViews, sessionView, sessionMessage, sessionSummary, sessionTime, sessionExpired,
             resumeQuiz, resolveSession, discardSession, refreshSession,
             isMemorizeMode,

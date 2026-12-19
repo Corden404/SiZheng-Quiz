@@ -10,13 +10,13 @@ const html = fs.readFileSync("index.html", "utf8");
 const template = html.slice(html.indexOf("<!-- 科目切换 Tab -->"), html.indexOf("<!-- 四栏并列布局 -->"));
 const appScript = html.slice(html.indexOf("QuizBoot.start("), html.lastIndexOf("</script>"));
 
-async function guest(disk) {
+async function guest(disk, nextChapter = "第一章") {
   const window = {
     addEventListener() {}, confirm: () => false,
     quizAssets: { maogai: { hash: "a".repeat(64) }, mayuan: { hash: "b".repeat(64) } },
     QUESTIONS_DATA: [
       { id: "q1", chapter: "第一章", type: "单项选择题", answer: "B" },
-      { id: "q2", chapter: "第一章", type: "简答题" },
+      { id: "q2", chapter: nextChapter, type: "简答题" },
     ],
     MAYUAN_QUESTIONS_DATA: [{ id: "mayuan-q1", chapter: "导论", type: "单项选择题" }],
   };
@@ -125,4 +125,28 @@ test("filter settings are scoped by subject, survive a reload, and can be reset"
   assert.equal(second.ui.mode.value,"sequence");
   assert.equal(second.ui.selectedTypes.value.length,2);
   second.scope.stop();
+});
+
+test("progress opens on demand and the selected chapter drills only its own mistakes", async () => {
+  const map = new Map([["quiz_results_v1:guest", JSON.stringify({
+    records: { q1:[1,true], q2:[2,false] }, pending:[],
+  })]]);
+  const { ui, render, scope } = await guest({
+    getItem:k=>map.get(k)??null, setItem:(k,v)=>map.set(k,v), removeItem:k=>map.delete(k),
+  }, "第二章");
+  const home = await render();
+  assert.match(home, /学习进度/);
+  assert.doesNotMatch(home, /chart-plot|study-overview|章节明细/);
+  await ui.openChapters();
+  const chart = await render();
+  assert.match(chart, /chart-plot/);
+  assert.match(chart, /章节明细/);
+  assert.equal(ui.chartSelection.value.name,"第二章");
+  assert.equal(ui.chartSelection.value.rate,100);
+  ui.focusChapter.value = "第一章";
+  assert.equal(ui.chartSelection.value.rate,0);
+  ui.practiceChapter("第二章", "wrong");
+  assert.equal(ui.queue.value.length,1);
+  assert.equal(ui.currentQuestion.value.id,"q2");
+  scope.stop();
 });
