@@ -53,3 +53,10 @@ test("offline changes survive reload and an in-flight save cannot clear a newer 
   Study.clear(store,"a");
   assert.deepEqual(connect("a",store).view.records, {});
 });
+
+test("a first answer and a single remaining question are distinct from 0 and 100 percent", () => {
+  const qs = Array.from({ length: 354 }, (_, i) => ({ id: String(i), chapter: "test" }));
+  assert.equal(Study.summarize(qs, {0:[1, true]}).total.percent, 0.3);
+  const allButLast = Object.fromEntries(qs.slice(0, -1).map(q => [q.id, [1, true]]));
+  assert.equal(Study.summarize(qs, allButLast).total.percent, 99.7);
+});

@@ -37,7 +37,8 @@
     for (const entry of [total, ...Object.values(chapters)]) {
       if (entry.done) {
         entry.accuracy = Math.round(100 * (entry.done - entry.wrong) / entry.done);
-        entry.percent = Math.round(100 * entry.done / entry.total);
+        const percent = 100 * entry.done / entry.total;
+        entry.percent = percent < 1 || percent > 99 ? Number(percent.toFixed(1)) : Math.round(percent);
       }
     }
     return { total, chapters };
