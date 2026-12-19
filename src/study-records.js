@@ -44,6 +44,23 @@
     return { total, chapters };
   }
 
+  // Both series use a 0–100 scale. A chapter without grades breaks the line.
+  function chapterChart(summary) {
+    const entries = Object.entries(summary.chapters);
+    let line = "", previousGraded = false, focus = null;
+    const points = entries.map(([name, row], i) => {
+      const rate = row.done ? Number((100 * row.wrong / row.done).toFixed(1)) : null;
+      const x = (i + 0.5) * 100 / entries.length;
+      if (rate !== null) line += (previousGraded ? " L" : " M") + x + " " + (100 - rate);
+      previousGraded = rate !== null;
+      const label = name.match(/^第(.+?)章/)?.[1] || (name === "结束语" ? "结语" : name);
+      const point = { ...row, name, label, rate };
+      if (!focus || row.wrong > focus.wrong || (!focus.done && row.done)) focus = point;
+      return point;
+    });
+    return { points, line: line.trim(), focus };
+  }
+
   function filters(storage, owner, subject, config) {
     const saved = read(storage, filterKey(owner, subject));
     const subset = (list, values) => {
@@ -126,5 +143,5 @@
       close() { closed = true; timers.clearTimeout(timer); },
     };
   }
-  return { key, filterKey, clear, filters, summarize, review, connect };
+  return { key, filterKey, clear, filters, summarize, review, connect, chapterChart };
 });

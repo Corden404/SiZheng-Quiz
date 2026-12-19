@@ -60,3 +60,26 @@ test("a first answer and a single remaining question are distinct from 0 and 100
   const allButLast = Object.fromEntries(qs.slice(0, -1).map(q => [q.id, [1, true]]));
   assert.equal(Study.summarize(qs, allButLast).total.percent, 99.7);
 });
+
+test("chart rates use graded questions, preserve the chapter order and skip unattempted chapters", () => {
+  const questions = ["导论","导论","导论","导论","第一章 主题","第二章","结束语"]
+    .map((chapter,id)=>({ chapter, id }));
+  const chart = Study.chapterChart(Study.summarize(questions, {
+    0: [1,false], 1: [1,true], 2: [1,true], 4: [1,true], 6: [1,false],
+  }));
+  assert.deepEqual(chart.points.map(p=>p.label), ["导论","一","二","结语"]);
+  assert.deepEqual(chart.points.map(p=>p.rate), [33.3,0,null,100]);
+  assert.deepEqual(chart.points.map(p=>p.percent), [75,100,0,100]);
+  assert.equal(chart.line, "M12.5 66.7 L37.5 100 M87.5 0");
+  assert.equal(chart.focus.name, "导论");
+});
+test("chart defaults to the largest review set and handles empty, sparse and perfect records", () => {
+  assert.deepEqual(Study.chapterChart(Study.summarize([],{})), { points:[], line:"", focus:null });
+  const blank = Study.chapterChart(Study.summarize(queue,{}));
+  assert.equal(blank.line, "");
+  assert.equal(blank.points[0].rate, null);
+  const perfect = Study.chapterChart(Study.summarize(queue, { d:[1,true] }));
+  assert.equal(perfect.focus.name, "two");
+  assert.equal(perfect.focus.rate,0);
+  assert.equal(Study.chapterChart(Study.summarize(queue, {a:[1,false], d:[1,false], e:[1,false]})).focus.name,"two");
+});
