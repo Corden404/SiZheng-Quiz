@@ -726,7 +726,7 @@
     .bookmark-dialog { width: min(35rem,94vw); max-height: 86dvh; margin: auto; border-radius: 1.3rem; background: var(--paper); overscroll-behavior: contain; }
     .bookmark-dialog::backdrop { background: #07182980; backdrop-filter: blur(3px); }
     body:has(.bookmark-dialog[open]) { overflow: hidden; }
-    .plaza { font-size: 13px; scroll-margin-top: 16px; text-align: left; }
+    .plaza { font-size: 13px; scroll-margin-top: 90px; text-align: left; }
     .plaza-search, .plaza-byline, .plaza-tools, .plaza-actions, .plaza-pages {
       display: flex; align-items: center; gap: 8px; color: var(--subtle);
     }
@@ -739,7 +739,16 @@
     .plaza button:hover:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
     .plaza-search button { background: #047857; color: white; padding: 0 16px; }
     .plaza-tools { margin: 10px 0; gap: 2px; flex-wrap: wrap; }
-    .plaza-tools select { margin-left: auto; font-size: 12px; color: var(--subtle); background-color: var(--paper); min-height: 36px; }
+    .plaza-tools select { margin-left: auto; font-size: 12px; color: var(--subtle); background-color: var(--paper); min-height: 34px;
+      border: 1px solid var(--note-line); border-radius: 9px; padding: 0 5px; }
+    .plaza button:focus-visible, .plaza select:focus-visible { outline: 2px solid var(--pine); }
+    .plaza-tools button, .plaza-tools select { cursor: pointer; }
+    .plaza-card, .plaza-pages { scroll-margin: 82px 0 160px; }
+    .plaza-byline > span { font-size: 10px; }
+    @media(max-width:360px) {
+      .plaza .plaza-tools button { padding: 0 5px; }
+      .plaza-tools select {padding: 0 2px; }
+    }
     .plaza-tools button[aria-pressed=true], .plaza-term { color: var(--pine); background: var(--tint); }
     .plaza .plaza-term { margin-bottom: 10px; overflow-wrap: anywhere; }
     .plaza > p { background: var(--soft); border-radius: 12px; padding: 24px 12px; text-align: center; color: var(--subtle); }
@@ -845,7 +854,7 @@
       <div v-else>
         <article v-for="(pn, index) in publicNotes" :key="pn.id" class="plaza-card">
           <div class="plaza-byline">
-            <span aria-hidden="true">{{ (pn.display_name || '学').charAt(0) }}</span>
+            <span aria-hidden="true">{{ (pn.display_name || '学').slice(-2) }}</span>
             <strong>{{ pn.display_name }}</strong>
             <time :datetime="pn.created_at">{{ new Date(pn.created_at).toLocaleDateString() }}</time>
           </div>
@@ -1748,11 +1757,11 @@
 
         <!-- 📝 笔记功能区域 -->
         <div class="mt-6 border-t border-slate-100 dark:border-slate-700/50 pt-5">
-          <div @click="toggleNoteArea"
+          <button @click="toggleNoteArea" :aria-expanded="showNote"
             class="cursor-pointer text-indigo-500 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 text-sm flex items-center gap-1 select-none font-bold">
             <span class="transition-transform duration-200" :class="showNote ? 'rotate-90' : ''">▶</span>
             <span>📝 笔记与解题广场</span>
-          </div>
+          </button>
 
           <div v-if="showNote" data-swipe-ignore class="mt-4 fade-enter-active">
             <!-- 选项卡 -->
@@ -4143,10 +4152,12 @@
           const updatePlaza = async (options) => {
             if (publicNoteBusy.value) return;
             Object.assign(plaza.value, { page: 1 }, options);
-            const panel = bookmarkDialog.value || document.querySelector(".plaza");
-            if (options.page && panel) panel.scrollIntoView({ block: "start" });
-            if (bookmarkDialog.value) bookmarkDialog.value.scrollTop = 0;
+            const model = plaza.value;
             await fetchPublicNotes();
+            await nextTick();
+            if (plaza.value !== model || isLoadingPublicNotes.value) return;
+            if (bookmarkDialog.value) bookmarkDialog.value.scrollTop = 0;
+            else if (options.page) document.querySelector(".plaza")?.scrollIntoView({ block: "start" });
           };
 
           const openBookmarks = () => {
@@ -4176,10 +4187,10 @@
                 supabaseClient.rpc('set_note_bookmark', { p_note_id: note.id, p_saved: !note.isSaved }).abortSignal(signal));
               if (error || typeof data !== "boolean") throw error;
               note.isSaved = data;
-              if (model === plaza.value && model.scope === "saved") await fetchPublicNotes();
-              else if (model !== plaza.value && currentUser.value && (plaza.value.scope === "saved" || noteTab.value === "public")) {
-                if (plaza.value.previous === model || model.previous === plaza.value) await fetchPublicNotes();
-              }
+              const active = plaza.value;
+              // A reader may open or close the collection while the request is in flight.
+              if (active.scope === "saved" && (active === model || active.previous === model)) await fetchPublicNotes();
+              else if (model.previous === active && noteTab.value === "public") await fetchPublicNotes();
             } catch {
               model.message = "未能确认收藏状态，请刷新后重试。";
             } finally {
