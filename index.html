@@ -861,6 +861,7 @@
           <div v-if="homeTools" class="fixed inset-0 z-40" @click="homeTools = false"></div>
           <div v-show="homeTools" id="home-tools-list" @click="homeTools = false">
             <button @click="resetFilters">重置筛选</button>
+            <button v-if="homeTools && replacementHidden()" @click="restoreReminder">恢复新练习提醒</button>
             <button @click="startGuide">使用指南</button>
             <button @click="showIntro">使用说明</button>
             <button @click="showUpdateLogs = true">更新记录</button>
@@ -1591,6 +1592,45 @@
       </dialog>
 
     </div>
+
+    <dialog v-cloak v-if="pendingRound" ref="replaceDialog" class="resume-dialog replace-dialog"
+      aria-labelledby="replace-title" aria-describedby="replace-position replace-effects"
+      @cancel.prevent="cancelReplacement" @click.self="cancelReplacement">
+      <div class="resume-body">
+        <header>
+          <span class="replace-symbol" aria-hidden="true">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="7" y="3" width="14" height="15" rx="3"/>
+              <path d="M3 7v11a3 3 0 0 0 3 3h10M11 10.5h6M14 7.5v6"/>
+            </svg>
+          </span>
+          <div>
+            <h2 id="replace-title">开始新练习？</h2>
+            <p id="replace-position">{{ currentSubject === 'maogai' ? '毛概' : '马原' }} ·
+              <template v-if="pendingRound.position">上次练到第 {{ pendingRound.position }} / {{ pendingRound.total }} 题</template>
+              <template v-else>有一轮未完成的练习</template>
+            </p>
+          </div>
+          <button @click="cancelReplacement" aria-label="关闭新练习提醒">
+            <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <path d="m6 6 12 12M6 18 18 6"/>
+            </svg>
+          </button>
+        </header>
+        <dl id="replace-effects">
+          <dt>将替换</dt><dd>上次练习进度和本机答题草稿</dd>
+          <dt>会保留</dt><dd>错题、标记和私人笔记</dd>
+        </dl>
+        <label class="replace-option">
+          <input type="checkbox" v-model="hideReminder">
+          不再显示此提示
+        </label>
+        <div class="replace-actions">
+          <button autofocus @click="cancelReplacement">取消</button>
+          <button class="resume-go" @click="confirmReplacement">开始新练习</button>
+        </div>
+      </div>
+    </dialog>
 
     <!-- 2. 刷题页面 (Quiz Page) -->
     <div v-cloak v-if="status === 'quiz'" class="relative quiz-page-shell max-w-3xl mx-auto" :inert="isAuthTransitioning">
@@ -3281,15 +3321,38 @@
           };
 
           const isStartingQuiz = ref(false);
+          const replaceDialog = ref(null);
+          const pendingRound = ref(null);
+          const hideReminder = ref(false);
+          const cancelReplacement = () => {
+            replaceDialog.value?.close();
+            pendingRound.value = null;
+            hideReminder.value = false;
+          };
           let quizRequest = 0;
           watch([currentSubject, selectedChapters, selectedTypes, mode, randomCount,
             selectedQuestionTags, mistakeMinCount, globalMistakeMinRate, status], () => {
             quizRequest++;
             isStartingQuiz.value = false;
+            if (pendingRound.value) cancelReplacement();
           }, { deep: true, flush: "sync" });
 
+          const launchRound = ({ items, orderMode, memorize, replay }) => {
+            chapterDialog.value?.close();
+            beginRound(orderMode, replay ? QuizSession.newRoundId() : null);
+            isMemorizeMode.value = memorize;
+            queue.value = items;
+            currentIndex.value = 0;
+            stats.value = { correct: 0, wrong: 0 };
+            attempts.value = {};
+            loadQuestionState();
+            status.value = "quiz";
+            scrollQuizPageToTop();
+            pushQuizHistory("quiz");
+          };
+
           const startQuiz = async (memorize = false) => {
-            if (isAuthTransitioning.value || isStartingQuiz.value) return;
+            if (isAuthTransitioning.value || isStartingQuiz.value || pendingRound.value) return;
             const request = ++quizRequest;
             const requestVersion = authTransitionVersion;
             const stale = () => request !== quizRequest || requestVersion !== authTransitionVersion || isAuthTransitioning.value;
@@ -3365,33 +3428,14 @@
               showToast("没有找到符合条件的题目", "info");
               return;
             }
-            if (!canStartRound()) return;
-            beginRound(mode.value);
-            isMemorizeMode.value = memorize;
-            queue.value = filtered;
-            currentIndex.value = 0;
-            stats.value = { correct: 0, wrong: 0 };
-            attempts.value = {};
-            loadQuestionState();
-            status.value = "quiz";
-            scrollQuizPageToTop();
-            pushQuizHistory("quiz");
-            isStartingQuiz.value = false; // 成功进入答题后，重置按钮状态
+            requestRound({ items: filtered, orderMode: mode.value, memorize });
           };
 
           const restartQuiz = () => {
             // A resumed round may have been built on a different device with
             // different filters. Replay its IDs instead of the local defaults.
             if (!replayMode) return startQuiz(isMemorizeMode.value);
-            if (isAuthTransitioning.value || !canStartRound()) return;
-            beginRound(replayMode, QuizSession.newRoundId());
-            currentIndex.value = 0;
-            stats.value = { correct: 0, wrong: 0 };
-            attempts.value = {};
-            loadQuestionState();
-            status.value = "quiz";
-            scrollQuizPageToTop();
-            pushQuizHistory("quiz");
+            requestRound({ items: queue.value, orderMode: replayMode, memorize: isMemorizeMode.value, replay: true });
           };
 
           const computeGraded = () => {
@@ -3816,6 +3860,7 @@
           const isKeyboardBlockingOverlayOpen = () =>
             chapterDialog.value?.open ||
             resumeDialog.value?.open ||
+            replaceDialog.value?.open ||
             showAnnouncement.value ||
             showUpdateLogs.value ||
             showExportModal.value ||
@@ -4470,18 +4515,7 @@
             }));
           }, { deep: true });
           const startSubset = items => {
-            if (isAuthTransitioning.value || isStartingQuiz.value || !items.length || !canStartRound()) return;
-            chapterDialog.value?.close();
-            beginRound("sequence", QuizSession.newRoundId());
-            isMemorizeMode.value = false;
-            queue.value = [...items];
-            currentIndex.value = 0;
-            stats.value = { correct: 0, wrong: 0 };
-            attempts.value = {};
-            loadQuestionState();
-            status.value = "quiz";
-            scrollQuizPageToTop();
-            pushQuizHistory("quiz");
+            requestRound({ items: [...items], orderMode: "sequence", memorize: false, replay: true });
           };
           const practiceChapter = (chapter, kind) => {
             const pool = allQuestions.value.filter(q => {
@@ -4571,6 +4605,7 @@
           let slots = {}, round = null, replayMode = null;
           const activeSlot = () => slots[currentSubject.value];
           const closeSessions = () => {
+            cancelReplacement();
             closeResume();
             for (const slot of Object.values(slots)) slot.close();
             slots = {};
@@ -4601,14 +4636,35 @@
             refreshSessions();
           }, { immediate: true, flush: "sync" });
 
-          const canStartRound = () => {
+          const reminderKey = () => QuizSession.reminderKey(currentUser.value?.id);
+          const replacementHidden = () => localStorage.getItem(reminderKey()) === "1";
+          const restoreReminder = () => {
+            localStorage.removeItem(reminderKey());
+            showToast("已恢复新练习提醒", "success");
+          };
+          const requestRound = next => {
+            if (isAuthTransitioning.value || isStartingQuiz.value || pendingRound.value || !next.items.length) return;
             if (sessionView.value.conflict) {
               chapterDialog.value?.close();
               openResume();
-              return false;
+              return;
             }
-            return (!sessionView.value.snapshot && !sessionExpired.value) ||
-              window.confirm("开始新练习将替换本科目未完成的练习和本机答题草稿。错题、标记和私人笔记会保留。");
+            const saved = sessionView.value.snapshot;
+            if ((!saved && !sessionExpired.value) || replacementHidden()) return launchRound(next);
+            // Keep the prepared queue (including its random order) until the user decides.
+            pendingRound.value = { next, saved, position: saved && saved.index + 1, total: saved?.ids.length };
+            nextTick(() => replaceDialog.value?.showModal());
+          };
+          const confirmReplacement = () => {
+            if (!pendingRound.value) return;
+            const { next, saved } = pendingRound.value;
+            const remember = hideReminder.value;
+            cancelReplacement();
+            if (isAuthTransitioning.value || isStartingQuiz.value) return;
+            // A sync can replace the displayed record while the dialog is open.
+            if (sessionView.value.conflict || sessionView.value.snapshot !== saved) return requestRound(next);
+            if (remember) localStorage.setItem(reminderKey(), "1");
+            launchRound(next);
           };
           const beginRound = (orderMode, resumedId = null) => {
             round = {
@@ -4727,6 +4783,7 @@
             sessionViews, sessionView, sessionMessage, sessionSummary, sessionTime, sessionExpired, canResume,
             resumeQuiz, resolveSession, discardSession, refreshSession,
             resumeDialog, resumeOpen, resumeDetails, openResume, closeResume,
+            replaceDialog, pendingRound, hideReminder, cancelReplacement, confirmReplacement, replacementHidden, restoreReminder,
             isMemorizeMode,
             randomCount, dismissCountWarning,
             mistakeMinCount,

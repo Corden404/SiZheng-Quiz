@@ -17,7 +17,8 @@ function setup() {
     window: {}, ref, knownQuestionIds: new Set(require("../scripts/generate-valid-question-sql.js").loadQuestionIds(".")),
     authTransitionVersion: 0, AbortController, setTimeout, clearTimeout,
     QuestionTags: require("../src/question-tags.js"), Set,
-    canStartRound: () => true, beginRound() {}, restoreFilters() {},
+    sessionView: ref({}), sessionExpired: ref(false), chapterDialog: ref(null),
+    beginRound() {}, restoreFilters() {},
     mergeProgressToQuestions() {}, loadQuestionState() {}, scrollQuizPageToTop() {}, pushQuizHistory() {},
     messages: [], showToast: message => s.messages.push(message), supabaseClient: null,
     watch: (_, change) => { s.invalidate = change; },
@@ -32,7 +33,7 @@ function setup() {
   vm.runInContext(fs.readFileSync("mayuan_questions.js", "utf8"), s);
   const start = html.indexOf("const isStartingQuiz = ");
   const end = html.indexOf("const restartQuiz = ", start);
-  vm.runInContext([method("loadSubjectData"), method("progressRequest"), html.slice(start, end),
+  vm.runInContext([method("loadSubjectData"), method("progressRequest"), method("requestRound"), html.slice(start, end),
     'loadSubjectData("mayuan"); globalThis.start = startQuiz; globalThis.loading = isStartingQuiz;'].join("\n"), s);
   return s;
 }

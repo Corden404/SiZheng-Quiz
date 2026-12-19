@@ -104,7 +104,11 @@ test("guest, subjects and different accounts never share cached sessions; deleti
   client(null, disk).slot.save(snapshot, drafts);
   assert.equal(client(null, disk, "b").view.snapshot, null);
   assert.equal(client(null, disk, "a", "mayuan").view.snapshot, null);
+  disk.setItem(Quiz.reminderKey("a"), "1");
+  disk.setItem(Quiz.reminderKey(null), "1");
   Quiz.clear(disk, "a");
+  assert.equal(disk.getItem(Quiz.reminderKey("a")), null);
+  assert.equal(disk.getItem(Quiz.reminderKey(null)), "1");
   assert.equal(client(null, disk).view.snapshot, null);
   assert.deepEqual(client(null, disk, null).view.drafts, drafts);
 });

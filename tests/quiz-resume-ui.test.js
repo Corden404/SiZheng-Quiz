@@ -7,8 +7,8 @@ const { renderToString } = require("vue/server-renderer");
 const QuizSession = require("../src/quiz-session.js");
 
 const html = fs.readFileSync("index.html", "utf8");
-const templateStart = html.indexOf("<!-- 科目切换 Tab -->");
-const template = html.slice(templateStart, html.indexOf("\n    </div>", templateStart));
+const templateStart = html.indexOf("<!-- 1. 设置页面");
+const template = html.slice(templateStart, html.indexOf("<!-- 2. 刷题页面", templateStart));
 const appScript = html.slice(html.indexOf("QuizBoot.start("), html.lastIndexOf("</script>"));
 
 async function guest(disk, nextChapter = "第一章") {
@@ -25,6 +25,7 @@ async function guest(disk, nextChapter = "第一章") {
   const scope = Vue.effectScope();
   const context = {
     window, QuizSession, StudyRecords: require("../src/study-records.js"),
+    setTimeout() {}, clearTimeout() {},
     AnswerSheet: require("../src/answer-sheet.js"),
     QuestionTags: require("../src/question-tags.js"),
     UserDataSecurity: require("../src/user-data-security.js"),
@@ -104,6 +105,93 @@ test("the Vue subject picker renders a saved round and restores live quiz state 
   after.scope.stop();
 });
 
+
+test("replacement waits for confirmation, preserves drafts on cancel, and remembers only an explicit opt-out", async () => {
+  const map = new Map();
+  const disk = { getItem:k=>map.get(k)??null, setItem:(k,v)=>map.set(k,v), removeItem:k=>map.delete(k) };
+  const { ui, render, scope } = await guest(disk);
+  await ui.startQuiz();
+  ui.nextQuestion();
+  ui.userInputText.value = "private draft";
+  ui.goToSetup();
+  const key = QuizSession.key(null, "maogai");
+  const saved = disk.getItem(key);
+  await ui.startQuiz(true);
+  const prompt = await render();
+  assert.match(prompt, /上次练到第 2 \/ 2 题/);
+  assert.match(prompt, /不再显示此提示/);
+  assert.doesNotMatch(prompt, /private draft/);
+  assert.equal(ui.status.value, "setup");
+  ui.hideReminder.value = true;
+  ui.cancelReplacement();
+  ui.confirmReplacement();
+  assert.equal(disk.getItem(key), saved);
+  assert.equal(ui.replacementHidden(), false);
+  assert.equal(ui.hideReminder.value, false);
+  ui.resumeQuiz();
+  assert.equal(ui.userInputText.value, "private draft");
+  ui.goToSetup();
+
+  await ui.startQuiz(true);
+  ui.confirmReplacement();
+  assert.equal(ui.status.value, "quiz");
+  assert.equal(ui.isMemorizeMode.value, true);
+  assert.equal(ui.replacementHidden(), false);
+  assert.doesNotMatch(disk.getItem(key), /private draft/);
+  ui.goToSetup();
+  ui.practiceChapter("第一章", "all");
+  assert.ok(ui.pendingRound.value);
+  ui.hideReminder.value = true;
+  ui.confirmReplacement();
+  assert.equal(ui.isMemorizeMode.value, false);
+  assert.equal(ui.status.value, "quiz");
+  assert.equal(ui.replacementHidden(), true);
+  ui.goToSetup();
+  scope.stop();
+
+  const reloaded = await guest(disk);
+  await reloaded.ui.startQuiz();
+  assert.equal(reloaded.ui.status.value, "quiz");
+  reloaded.ui.goToSetup();
+  reloaded.ui.restoreReminder();
+  await reloaded.ui.startQuiz();
+  assert.ok(reloaded.ui.pendingRound.value);
+  reloaded.scope.stop();
+});
+
+test("a new subject, a refreshed round or a sync conflict cannot be overwritten by a stale confirmation", async () => {
+  const map = new Map();
+  const { ui, scope } = await guest({
+    getItem:k=>map.get(k)??null, setItem:(k,v)=>map.set(k,v), removeItem:k=>map.delete(k),
+  });
+  await ui.startQuiz();
+  ui.goToSetup();
+  await ui.startQuiz();
+  ui.hideReminder.value = true;
+  await ui.chooseSubject("mayuan");
+  ui.confirmReplacement();
+  assert.equal(ui.status.value, "setup");
+  assert.equal(ui.pendingRound.value, null);
+  assert.equal(ui.replacementHidden(), false);
+  await ui.chooseSubject("maogai");
+  await ui.startQuiz();
+  const view = ui.sessionView.value;
+  view.snapshot = { ...view.snapshot, index:1 };
+  ui.confirmReplacement();
+  assert.equal(ui.status.value, "setup");
+  assert.equal(ui.pendingRound.value.position, 2);
+  view.conflict = { snapshot:null, updatedAt:Date.now() };
+  ui.hideReminder.value = true;
+  ui.confirmReplacement();
+  assert.equal(ui.replacementHidden(), false);
+  assert.equal(ui.resumeOpen.value, true);
+  ui.closeResume();
+  map.set(QuizSession.reminderKey(null), "1");
+  await ui.startQuiz();
+  assert.equal(ui.resumeOpen.value, true);
+  assert.equal(ui.status.value, "setup");
+  scope.stop();
+});
 
 test("retrying one self-assessed mistake updates the chapter without losing lifetime errors", async () => {
   const map = new Map();

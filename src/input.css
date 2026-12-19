@@ -212,6 +212,30 @@ body:has(.resume-dialog[open]) {overflow:hidden}
 .resume-discard {color:var(--secondary);font-size:14px;padding:12px 8px}
 .resume-discard:hover {color:#e11d48}
 .resume-go {font-size:16px;min-height:48px;min-width:53%;border-radius:13px}
+.replace-dialog {width:min(92vw,420px)}
+.replace-dialog header {justify-content:flex-start;gap:12px}
+.replace-dialog header button {margin-left:auto;align-self:flex-start}
+.replace-symbol {
+  display:grid;place-items:center;width:48px;height:48px;flex-shrink:0;
+  border-radius:16px;background:var(--wash);color:var(--pine);
+}
+#replace-position {margin-top:2px;font-size:13px;color:var(--secondary);font-variant-numeric:tabular-nums}
+#replace-effects {
+  display:grid;grid-template-columns:auto 1fr;align-items:baseline;gap:14px 12px;
+  margin:22px 0 8px;padding:16px;border:1px solid var(--hairline);border-radius:16px;font-size:15px;
+}
+#replace-effects dt {font-size:13px;font-weight:700;padding:3px 8px;border-radius:8px;background:var(--wash);color:var(--pine)}
+#replace-effects dt:first-child {color:#a14a09;background:#fff1df}
+.dark #replace-effects dt:first-child {color:#ffc382;background:#472f20}
+.replace-option {
+  display:flex;align-items:center;gap:9px;min-height:44px;width:fit-content;
+  cursor:pointer;font-size:14px;color:var(--secondary);
+}
+.replace-option input {width:17px;height:17px;accent-color:var(--pine);cursor:pointer}
+.dark .replace-option input {color-scheme:dark}
+.replace-actions {display:grid;grid-template-columns:1fr 1.55fr;gap:12px;margin-top:12px}
+.replace-actions button:first-child {border-radius:13px;border:1px solid var(--hairline);font-weight:600}
+.replace-actions button:first-child:hover {background:var(--wash);color:var(--pine)}
 @media(max-width:940px) {
   .practice-panel {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border-radius:20px}
   .practice-panel button {gap:8px;font-size:15px;min-height:48px}
@@ -228,12 +252,17 @@ body:has(.resume-dialog[open]) {overflow:hidden}
   .resume-card-head h3 {font-size:20px}
   .resume-time {font-size:12px}
   .resume-controls {margin-top:16px;padding-top:14px}
+  #replace-effects {padding:13px 12px;gap:12px 9px;font-size:14px}
 }
 @media(max-width:349px) {
   .practice-panel button {font-size:13px;gap:4px}
   .practice-panel .practice-primary {font-size:15px}
   .resume-body {padding:15px}
   .resume-card-head h3 {font-size:18px}
+  .replace-symbol {width:38px;height:40px;border-radius:12px}
+  .replace-dialog header {gap:8px}
+  #replace-effects {grid-template-columns:1fr;justify-items:start;gap:6px}
+  #replace-effects dd+dt {margin-top:6px}
 }
 .home-tools {position:relative}
 .more-trigger {display:grid;place-items:center;width:36px;height:36px;border-radius:12px;color:var(--secondary)}

@@ -33,7 +33,7 @@ function app() {
     status: "quiz", queue: [{ id: "q1", chapter: "one", type: "choice" }], currentIndex: 0,
     currentUser: { id: "a" }, userProgress: security.createEmptyProgress(), isAuthTransitioning: false,
     attempts: { q1: { graded: true } }, stats: { correct: 7, wrong: 2 }, isMemorizeMode: true,
-    isStartingQuiz: false, showAnswerSheet: true, showExportModal: true, isLoadingPublicNotes: true,
+    isStartingQuiz: false, pendingRound: null, showAnswerSheet: true, showExportModal: true, isLoadingPublicNotes: true,
     userSelection: ["A"], userInputText: "private answer", hasSubmitted: true, isCorrect: true,
     subjectiveStatus: "correct", showErrorCount: true, showNote: true, noteTab: "public",
     noteContent: "private note", shareToPublic: true, publicNotes: [{ content: "old" }],

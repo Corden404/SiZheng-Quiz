@@ -5,7 +5,11 @@
   "use strict";
   const subjects = ["maogai", "mayuan"];
   const key = (owner, subject) => "quiz_session_v1:" + (owner || "guest") + ":" + subject;
-  const clear = (storage, owner) => subjects.forEach(subject => storage.removeItem(key(owner, subject)));
+  const reminderKey = owner => "quiz_hide_replace_v1:" + (owner || "guest");
+  const clear = (storage, owner) => {
+    subjects.forEach(subject => storage.removeItem(key(owner, subject)));
+    storage.removeItem(reminderKey(owner));
+  };
   const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
   const choices = ["A", "B", "C", "D", "E", "F", "正确", "错误"];
   const object = value => value && typeof value === "object" && !Array.isArray(value);
@@ -252,5 +256,5 @@
     };
   }
 
-  return { subjects, key, clear, newRoundId, capture, normalize, restore, describe, summary, create };
+  return { subjects, key, reminderKey, clear, newRoundId, capture, normalize, restore, describe, summary, create };
 });
