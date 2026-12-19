@@ -60,15 +60,16 @@ body:has(.study-dialog[open]) {overflow:hidden}
 .chart-guide span {position:absolute;right:calc(100% + 10px);top:0;transform:translateY(-50%);font-size:11px;color:var(--secondary)}
 .chart-line {position:absolute;inset:0;z-index:1;width:100%;height:100%;overflow:visible;pointer-events:none;stroke:var(--mistake);stroke-width:2.4}
 .chart-column {position:relative;display:block;flex:1;min-width:0;height:100%;padding:0;border-radius:6px}
-.chart-column span {position:absolute;left:50%;transform:translateX(-50%)}
+.chart-column>span {position:absolute;left:50%;transform:translateX(-50%)}
 .chart-bar {bottom:0;width:min(50%,37px);border-radius:6px 6px 0 0;background:var(--column)}
 .chart-column[aria-pressed=true] .chart-bar,.chart-column:hover .chart-bar {background:var(--column-active)}
 .chart-dot {width:10px;height:10px;margin-bottom:-5px;border-radius:50%;background:var(--paper);border:2.5px solid var(--mistake);z-index:2}
 .chart-column[aria-pressed=true] .chart-dot {background:var(--mistake);box-shadow:0 0 0 5px #ef803e35}
-.chart-dot small {position:absolute;left:50%;transform:translateX(-50%);bottom:12px;font-size:11px;font-weight:700;
+.chart-dot small {position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);bottom:12px;font-size:11px;font-weight:700;
  color:var(--mistake);background:var(--paper);border-radius:6px;padding:0 4px;line-height:18px}
 .chart-label {top:100%;padding-top:9px;min-height:34px;width:100%;font-size:13px;color:var(--secondary);white-space:nowrap}
 .chart-column[aria-pressed=true] .chart-label {color:var(--pine);font-weight:800}
+.chart-column[aria-pressed=true] .chart-label::after {content:"";display:block;background:var(--pine);height:2px;width:15px;margin:2px auto;border-radius:1px}
 .chart-insight {display:grid;gap:5px 14px;grid-template-columns:1fr auto;align-items:center;background:var(--wash);
  padding:14px 18px;border-radius:14px;font-size:14px}
 .chart-insight>div:first-child span {display:inline-block;margin-left:10px;font-size:11px;color:var(--mistake);font-weight:650}

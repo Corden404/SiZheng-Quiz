@@ -72,6 +72,7 @@ test("chart rates use graded questions, preserve the chapter order and skip unat
   assert.deepEqual(chart.points.map(p=>p.percent), [75,100,0,100]);
   assert.equal(chart.line, "M12.5 66.7 L37.5 100 M87.5 0");
   assert.equal(chart.focus.name, "导论");
+  assert.equal(chart.focus.accuracy, 66.7);
 });
 test("chart defaults to the largest review set and handles empty, sparse and perfect records", () => {
   assert.deepEqual(Study.chapterChart(Study.summarize([],{})), { points:[], line:"", focus:null });

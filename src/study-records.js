@@ -36,7 +36,7 @@
     }
     for (const entry of [total, ...Object.values(chapters)]) {
       if (entry.done) {
-        entry.accuracy = Math.round(100 * (entry.done - entry.wrong) / entry.done);
+        entry.accuracy = Number((100 * (entry.done - entry.wrong) / entry.done).toFixed(1));
         const percent = 100 * entry.done / entry.total;
         entry.percent = percent < 1 || percent > 99 ? Number(percent.toFixed(1)) : Math.round(percent);
       }
@@ -49,7 +49,7 @@
     const entries = Object.entries(summary.chapters);
     let line = "", previousGraded = false, focus = null;
     const points = entries.map(([name, row], i) => {
-      const rate = row.done ? Number((100 * row.wrong / row.done).toFixed(1)) : null;
+      const rate = row.done ? Number((100 - row.accuracy).toFixed(1)) : null;
       const x = (i + 0.5) * 100 / entries.length;
       if (rate !== null) line += (previousGraded ? " L" : " M") + x + " " + (100 - rate);
       previousGraded = rate !== null;

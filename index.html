@@ -1294,7 +1294,7 @@
                     <span v-if="point.rate !== null" class="chart-dot" :style="{bottom: point.rate + '%'}">
                       <small>{{ point.rate }}%</small>
                     </span>
-                    <span class="chart-label">{{ point.label }}</span>
+                    <span class="chart-label"><span class="sm:hidden">{{ point.label }}</span><span class="hidden sm:inline">{{ point.name.split(' ')[0] }}</span></span>
                   </button>
                 </div>
                 <div class="chart-insight" aria-live="polite">
@@ -1311,7 +1311,7 @@
                   <button v-else-if="chartSelection.done < chartSelection.total" @click="practiceChapter(chartSelection.name, 'new')">练本章未做题</button>
                   <button v-else @click="practiceChapter(chartSelection.name, 'all')">再练本章</button>
                 </div>
-                <p class="chart-note">点选图中章节查看详情。错题率按答错题数除以已做题数计算，每题只计最近一次判分。</p>
+                <p class="chart-note">点选章节查看详情。错题率 = 答错题数 ÷ 已做题数，按每题最近一次判分统计。</p>
               </template>
               <div v-else class="chart-empty">
                 <svg aria-hidden="true" viewBox="0 0 64 46" width="64" height="46" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
