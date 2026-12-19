@@ -103,3 +103,26 @@ test("retrying one self-assessed mistake updates the chapter without losing life
   assert.equal(ui.currentQuestion.value.error_count,1);
   scope.stop();
 });
+
+
+test("filter settings are scoped by subject, survive a reload, and can be reset", async () => {
+  const map = new Map();
+  const disk = { getItem:k=>map.get(k)??null, setItem:(k,v)=>map.set(k,v), removeItem:k=>map.delete(k) };
+  const first = await guest(disk);
+  first.ui.mode.value = "random";
+  first.ui.randomCount.value = 1;
+  first.ui.selectedTypes.value = ["简答题"];
+  await Vue.nextTick();
+  await first.ui.chooseSubject("mayuan");
+  assert.equal(first.ui.mode.value, "sequence");
+  await first.ui.chooseSubject("maogai");
+  assert.equal(first.ui.randomCount.value,1);
+  first.scope.stop();
+  const second = await guest(disk);
+  assert.equal(second.ui.mode.value,"random");
+  assert.match(second.ui.poolSize.value,/1 \/ 1/);
+  second.ui.resetFilters();
+  assert.equal(second.ui.mode.value,"sequence");
+  assert.equal(second.ui.selectedTypes.value.length,2);
+  second.scope.stop();
+});

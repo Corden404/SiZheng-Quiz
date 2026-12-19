@@ -1167,9 +1167,9 @@
     </div>
 
     <!-- 1. 设置页面 (Setup Page - Redesigned) -->
-    <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning">
+    <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning" class="study-home">
       <!-- 科目切换 Tab -->
-      <div class="flex justify-center mb-6">
+      <div class="flex justify-center mb-4 subject-tabs">
         <div class="bg-slate-200/50 dark:bg-surface-800 p-1 rounded-2xl flex shadow-inner overflow-x-auto w-full sm:w-auto custom-scrollbar">
           <button @click="chooseSubject('maogai')" :disabled="bankState.maogai === 'loading'"
             :class="currentSubject === 'maogai' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
@@ -1280,8 +1280,22 @@
         </div>
       </dialog>
 
+      <div class="study-tools">
+        <div class="flex items-center gap-3">
+          <h2>练习设置</h2>
+          <button @click="resetFilters" class="study-link">重置筛选</button>
+        </div>
+        <div class="flex items-center gap-4">
+          <button @click="startGuide" class="study-link">使用指南</button>
+          <button class="quick-ten" @click="quickTen" :disabled="isStartingQuiz" title="忽略筛选，从本科目随机抽取 10 题">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>
+            全科随机 10 题
+          </button>
+        </div>
+      </div>
+
       <!-- 四栏并列布局 -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-5">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-5 study-filters">
 
         <!-- ① 选择章节 -->
         <div id="guide-chapter"
@@ -1295,8 +1309,9 @@
               全选/反选
             </button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5">
+          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5 chapter-select custom-scrollbar">
             <button v-for="chap in config.chapters" :key="chap" @click="toggleSelection(selectedChapters, chap)"
+              :aria-pressed="selectedChapters.includes(chap)" :title="chap"
               :class="selectedChapters.includes(chap)
                 ? 'bg-brand-50 dark:bg-brand-900/15 border-brand-500 dark:border-brand-500/60 text-brand-700 dark:text-brand-300'
                 : 'bg-transparent border-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/40'"
@@ -1313,6 +1328,7 @@
               <span class="font-medium truncate text-xs sm:text-sm"
                 :class="selectedChapters.includes(chap) ? 'font-semibold' : ''">{{ chap
                 }}</span>
+              <small class="chapter-count">{{ study.chapters[chap]?.done }}/{{ study.chapters[chap]?.total }}</small>
             </button>
           </div>
         </div>
@@ -1323,7 +1339,7 @@
             <span class="text-brand-500 font-extrabold">2.</span> 选择题型
           </h3>
           <div class="grid grid-cols-3 sm:grid-cols-2 gap-2 sm:gap-2.5">
-            <button v-for="t in config.types" :key="t" @click="toggleSelection(selectedTypes, t)" :class="selectedTypes.includes(t)
+            <button v-for="t in config.types" :key="t" :aria-pressed="selectedTypes.includes(t)" @click="toggleSelection(selectedTypes, t)" :class="selectedTypes.includes(t)
                 ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
                 : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
               class="icon-card flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 rounded-2xl border-[1.5px] transition-all duration-200 cursor-pointer group">
@@ -1351,7 +1367,7 @@
             <label
               v-for="m in [{val:'sequence', label:'顺序练习', icon:'📋'}, {val:'random', label:'随机抽题', icon:'🔀'}]"
               :key="m.val" class="cursor-pointer block m-0">
-              <input type="radio" v-model="mode" :value="m.val" class="hidden" />
+              <input type="radio" v-model="mode" :value="m.val" class="sr-only peer" />
               <div :class="mode === m.val
                   ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
                   : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
@@ -1370,6 +1386,7 @@
             </label>
           </div>
 
+          <p class="order-hint">{{ mode === 'random' ? '按筛选条件随机抽取，单轮不重复。' : '按章节顺序练习，保留章内原始题序。' }}</p>
           <!-- 模式额外输入 -->
           <div v-if="mode === 'random'" class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
             <span>抽取数量:</span>
@@ -1427,6 +1444,11 @@
         </div>
       </div>
 
+      <div class="study-dock">
+        <div class="study-selection">
+          <strong aria-live="polite">{{ poolSize }}</strong>
+          <p>{{ selectedChapters.length }} 章节 · {{ selectedTypes.length }} 题型 · {{ modeLabels[mode] || mode }} · {{ selectedQuestionTagSummary }}</p>
+        </div>
       <!-- CTA 按钮：分体式设计 (3:1) -->
       <div
         class="flex rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(14,146,104,0.3)] transition-all duration-300 hover:shadow-[0_12px_40px_rgba(14,146,104,0.45)] hover:-translate-y-0.5 mt-4 sm:mt-5">
@@ -1455,11 +1477,12 @@
           <span class="tracking-widest">开始背题</span>
         </button>
       </div>
-      <!-- 选择摘要 -->
-      <p class="text-center text-xs text-slate-400 dark:text-slate-500 mt-3 leading-relaxed">
-        已选择: {{ selectedChapters.length }}章节 · {{ selectedTypes.length }}题型 · {{ modeLabels[mode] || mode }} · {{ selectedQuestionTagSummary }}
-      </p>
-
+      </div>
+      <footer class="study-footer">
+        <button @click="showIntro">使用说明</button>
+        <a href="privacy.html" target="_blank" rel="noopener">隐私与免责声明</a>
+        <button @click="showUpdateLogs = true">更新记录</button>
+      </footer>
     </div>
 
     <!-- 2. 刷题页面 (Quiz Page) -->
@@ -2134,55 +2157,17 @@
 
           const currentAnnouncement = ref(null);
           const mainAnnouncement = announcementsList.find(a => a.type === "main");
-          const latestUpdate = announcementsList.find(a => a.type === "update");
-
-          const checkAnnouncements = () => {
-            // 1. 检查主公告是否已读
-            const hasSeenMain = localStorage.getItem("main_announcement_seen");
-            if (!hasSeenMain && mainAnnouncement) {
-              currentAnnouncement.value = mainAnnouncement;
-              showAnnouncement.value = true;
-              return;
-            }
-
-            // 2. 检查更新公告是否已读
-            const seenUpdateVersion = parseInt(localStorage.getItem("announcement_seen_version") || "0");
-            if (latestUpdate && seenUpdateVersion < latestUpdate.version) {
-              currentAnnouncement.value = latestUpdate;
-              showAnnouncement.value = true;
-              return;
-            }
-
-            // 3. 全都已经看过了，尝试启动新手指引
-            setTimeout(() => {
-              if (status.value === 'setup' && !showAuth.value) {
-                startGuide();
-              }
-            }, 300);
+          const showIntro = () => {
+            currentAnnouncement.value = mainAnnouncement;
+            showAnnouncement.value = true;
           };
+          const closeAnnouncement = () => { showAnnouncement.value = false; };
 
-          const closeAnnouncement = () => {
-            showAnnouncement.value = false;
-            if (currentAnnouncement.value) {
-              if (currentAnnouncement.value.type === "main") {
-                localStorage.setItem("main_announcement_seen", "1");
-              } else if (currentAnnouncement.value.type === "update") {
-                localStorage.setItem("announcement_seen_version", String(currentAnnouncement.value.version));
-              }
-            }
-
-            // 给一点延迟等弹窗动画结束再检查下一条
-            setTimeout(() => {
-              checkAnnouncements();
-            }, 300);
-          };
-
-          // --- 新手指引 (driver.js) ---
+          // The guide is available on demand, including for returning users.
           const startGuide = async () => {
-            if (localStorage.getItem("has_seen_guide_v1")) return;
-
             const loaded = await Promise.all([QuizBoot.load("guideStyle"), QuizBoot.load("guide")]);
-            if (!loaded.every(Boolean) || status.value !== "setup" || showAuth.value ||
+            if (!loaded.every(Boolean)) return showToast("使用指南暂不可用，请稍后重试。", "warning");
+            if (status.value !== "setup" || showAuth.value ||
                 showAnnouncement.value || showExportModal.value || showAccountModal.value || showUpdateLogs.value) return;
 
             const driver = window.driver.js.driver;
@@ -2201,9 +2186,7 @@
                 { element: '#guide-question-tags', popover: { title: '4. 题目标签', description: '可同时选择多个错题、全网易错、星标、重点或难记标签，练习命中任一标签的题目。' } },
                 { element: '#guide-start', popover: { title: '准备就绪！', description: '点击开始你的刷题之旅吧！祝逢考必过！✨' } },
               ],
-              onDestroyed: () => {
-                localStorage.setItem("has_seen_guide_v1", "1");
-              }
+
             });
 
             driverObj.drive();
@@ -2240,8 +2223,6 @@
               url.searchParams.delete("auth");
               window.history.replaceState(window.history.state, "", url);
               openAuthModal(mode);
-            } else {
-              checkAnnouncements();
             }
 
             if (
@@ -2398,6 +2379,7 @@
             data.sort((a, b) => chapterOrder.get(a.chapter) - chapterOrder.get(b.chapter));
             selectedChapters.value = [...config.value.chapters];
             if (config.value.types.length > 0) selectedTypes.value = [...config.value.types];
+            restoreFilters();
             
             status.value = 'setup';
           };
@@ -4342,10 +4324,54 @@
           const reviewWrong = computed(() => StudyRecords.review(queue.value, attempts.value, "wrong"));
           const reviewUnanswered = computed(() => StudyRecords.review(queue.value, attempts.value, "unanswered"));
 
-          const startSubset = (items, memorize = false) => {
+          const restoreFilters = () => {
+            if (!config.value.chapters?.length) return;
+            const prefs = StudyRecords.filters(localStorage, currentUser.value?.id, currentSubject.value, config.value);
+            selectedChapters.value = prefs.chapters;
+            selectedTypes.value = prefs.types;
+            selectedQuestionTags.value = prefs.tags;
+            mode.value = prefs.mode;
+            randomCount.value = prefs.count;
+            mistakeMinCount.value = prefs.mistakes;
+            globalMistakeMinRate.value = prefs.rate;
+          };
+          const resetFilters = () => {
+            localStorage.removeItem(StudyRecords.filterKey(currentUser.value?.id, currentSubject.value));
+            restoreFilters();
+          };
+          watch(() => currentUser.value?.id, restoreFilters, { flush: "sync" });
+          watch([selectedChapters, selectedTypes, selectedQuestionTags, mode, randomCount,
+            mistakeMinCount, globalMistakeMinRate], () => {
+            if (!config.value.chapters?.length || !selectedChapters.value.length || !selectedTypes.value.length) return;
+            const key = StudyRecords.filterKey(currentUser.value?.id, currentSubject.value);
+            localStorage.setItem(key, JSON.stringify({
+              chapters: selectedChapters.value, types: selectedTypes.value, tags: selectedQuestionTags.value,
+              mode: mode.value, count: randomCount.value, mistakes: mistakeMinCount.value, rate: globalMistakeMinRate.value,
+            }));
+          }, { deep: true });
+          const poolSize = computed(() => {
+            const pool = allQuestions.value.filter(q =>
+              selectedChapters.value.includes(q.chapter) && selectedTypes.value.includes(q.type));
+            if (!pool.length) return "请选择章节和题型";
+            if (selectedQuestionTags.value.includes("global_mistake")) return "开始时查询全网易错";
+            const size = QuestionTags.filterQuestionsByTags(pool, selectedQuestionTags.value, mistakeMinCount.value).length;
+            if (mode.value !== "random") return "共 " + size + " 题";
+            if (!Number.isSafeInteger(randomCount.value) || randomCount.value < 1) return "请输入正整数";
+            return "抽 " + Math.min(size, randomCount.value) + " / " + size + " 题";
+          });
+          const quickTen = () => {
+            const pool = [...allQuestions.value];
+            for (let i = 0; i < Math.min(10, pool.length); ++i) {
+              const j = i + Math.floor(Math.random() * (pool.length - i));
+              [pool[i], pool[j]] = [pool[j], pool[i]];
+            }
+            startSubset(pool.slice(0, 10), false, "random");
+          };
+
+          const startSubset = (items, memorize = false, orderMode = "sequence") => {
             if (isAuthTransitioning.value || isStartingQuiz.value || !items.length || !canStartRound()) return;
             chapterDialog.value?.close();
-            beginRound("sequence", QuizSession.newRoundId());
+            beginRound(orderMode, QuizSession.newRoundId());
             isMemorizeMode.value = memorize;
             queue.value = [...items];
             currentIndex.value = 0;
@@ -4562,6 +4588,7 @@
             selectedQuestionTags,
             questionTagOptions,
             selectedQuestionTagSummary,
+            startGuide, showIntro, quickTen, resetFilters, poolSize,
             reviewWrong, reviewUnanswered, startSubset,
             study, studyState, refreshStudy, chapterDialog, openChapters, practiceChapter,
             sessionViews, sessionView, sessionMessage, sessionSummary, sessionTime, sessionExpired,
