@@ -214,13 +214,15 @@ body:has(.study-dialog[open]) {overflow:hidden}
  #app .nav-tools {gap:3px}
  #app .nav-tools>button {padding:6px}
  #app .nav-tools .nav-auth-button {padding:8px !important}
- #app .nav-tools .nav-export-button {width:30px;height:32px}
+ #app .nav-tools .nav-export-button {height:32px;justify-content:center}
+ #app .nav-tools .nav-export-label {display:none}
  .subject-tabs {margin:15px 0;gap:12px}
  .subject-tabs>div {flex:1;min-width:0}
  .subject-tabs button[aria-pressed] {padding:9px 7px;font-size:14px;min-width:0}
  .subject-name {display:none}
  .study-detail {min-height:44px;padding:0 14px;font-size:14px}
  .study-home .resume-block {padding:14px;margin-bottom:15px}
+ .subject-tabs button[aria-pressed=false]:has(>span) {flex-basis:auto;flex-grow:.5}
  .practice-sheet {border-radius:19px}
  .study-tools {padding:13px 15px;gap:6px}
  .study-tools h2 {font-size:17px}
@@ -260,6 +262,11 @@ body:has(.study-dialog[open]) {overflow:hidden}
  .study-tools {padding:12px}
  .study-tools>div {gap:8px}
  .study-tools svg {display:none}
+ .subject-tabs {gap:8px}
+ .subject-tabs button[aria-pressed] {padding-inline:4px}
+ .study-detail {padding-inline:10px}
+ .study-home .resume-block>div:first-child>button {font-size:14px;padding:10px 12px}
+ .study-home .resume-block>div:first-child {gap:6px}
  .study-selection strong {font-size:12px}
  .study-footer {gap:9px}
 }
