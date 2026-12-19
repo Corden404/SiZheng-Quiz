@@ -4,13 +4,22 @@ const test = require("node:test");
 
 const html = fs.readFileSync("index.html", "utf8");
 
-test("latest update explains both email password reset entry points", () => {
+test("latest update covers practice, chapter progress and note visibility", () => {
   const listStart = html.indexOf("const announcementsList = [");
-  const latest = html.slice(listStart, html.indexOf("version: 6,", listStart));
-  assert.match(latest, /announcementsList = \[\s*\{\s*version: 7,\s*type: "update"/);
-  assert.match(latest, /新增邮箱重置密码功能/);
-  assert.match(latest, /忘记密码？.*注册邮箱.*邮件中的链接/);
-  assert.match(latest, /账号管理.*通过邮箱重置密码/);
+  const latest = html.slice(listStart, html.indexOf("version: 7,", listStart));
+  assert.match(latest, /announcementsList = \[\s*\{\s*version: 8,\s*type: "update"/);
+  assert.match(latest, /date: "2026-12-19"/);
+  assert.match(latest, /继续上次练习.*练习已同步.*仅保存在本机/);
+  assert.match(latest, /学习进度.*错题率.*完成率/);
+  assert.match(latest, /重练本轮错题.*继续未答题/);
+  assert.match(latest, /解题广场.*收藏.*私人笔记.*主动发布.*撤回/);
+});
+
+test("update history retains both email password reset entry points", () => {
+  const versionSeven = html.slice(html.indexOf("version: 7,"), html.indexOf("version: 6,"));
+  assert.match(versionSeven, /新增邮箱重置密码功能/);
+  assert.match(versionSeven, /忘记密码？.*注册邮箱.*邮件中的链接/);
+  assert.match(versionSeven, /账号管理.*通过邮箱重置密码/);
 });
 
 test("update history retains the quiz page experience improvements", () => {
