@@ -1756,7 +1756,7 @@
         </div>
 
         <!-- 📝 笔记功能区域 -->
-        <div class="mt-6 border-t border-slate-100 dark:border-slate-700/50 pt-5">
+        <div @keydown.enter.stop class="mt-6 border-t border-slate-100 dark:border-slate-700/50 pt-5">
           <button @click="toggleNoteArea" :aria-expanded="showNote"
             class="cursor-pointer text-indigo-500 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 text-sm flex items-center gap-1 select-none font-bold">
             <span class="transition-transform duration-200" :class="showNote ? 'rotate-90' : ''">▶</span>
