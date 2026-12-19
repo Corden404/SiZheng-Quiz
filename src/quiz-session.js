@@ -12,6 +12,16 @@
   const validOptions = v => Array.isArray(v) && v.length <= 6 &&
     new Set(v).size === v.length && v.every(item => choices.includes(item));
 
+  function newRoundId() {
+    if (crypto.randomUUID) return crypto.randomUUID();
+    // Local development over HTTP may only expose getRandomValues.
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    return Array.from(bytes, (b, i) =>
+      ([4, 6, 8, 10].includes(i) ? "-" : "") + b.toString(16).padStart(2, "0")).join("");
+  }
+
   // Persist IDs, never copies of live questions (which include personal notes).
   // The wire format contains no text fields for free-form answers.
   function capture({ id, bank, queue, index, mode, memorize, attempts }) {
@@ -99,7 +109,7 @@
   // Each subject owns an independent revision and one durable, replaceable write.
   // Writes are serialized. Acknowledging an earlier save never clears a newer one.
   function create({ owner, subject, storage, knownIds, request, notify, active = () => false,
-                    timers = globalThis, newId = () => crypto.randomUUID() }) {
+                    timers = globalThis, newId = newRoundId }) {
     const storageKey = key(owner, subject);
     let state = { revision: 0, snapshot: null, drafts: {}, pending: null, updatedAt: 0 };
     let running = false, closed = false, conflict = null, timer, failures = 0;
@@ -229,5 +239,5 @@
     };
   }
 
-  return { subjects, key, clear, capture, normalize, restore, summary, create };
+  return { subjects, key, clear, newRoundId, capture, normalize, restore, summary, create };
 });

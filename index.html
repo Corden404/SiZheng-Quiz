@@ -1175,11 +1175,15 @@
             :class="currentSubject === 'maogai' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
             class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
             毛概{{ bankState.maogai === 'failed' ? ' · 重试' : bankState.maogai === 'loading' ? ' · 加载中' : '' }}
+            <span v-if="bankState.maogai === 'ready' && sessionViews.maogai?.snapshot && currentSubject !== 'maogai'"
+              aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
           <button @click="chooseSubject('mayuan')" :disabled="bankState.mayuan === 'loading'"
             :class="currentSubject === 'mayuan' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
             class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
             马原{{ bankState.mayuan === 'failed' ? ' · 重试' : bankState.mayuan === 'loading' ? ' · 加载中' : '' }}
+            <span v-if="bankState.mayuan === 'ready' && sessionViews.mayuan?.snapshot && currentSubject !== 'mayuan'"
+              aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
         </div>
       </div>
@@ -1199,7 +1203,7 @@
           </div>
         </template>
         <template v-else>
-          <div v-if="sessionView.snapshot || sessionExpired" class="flex flex-wrap items-center gap-3">
+          <div v-if="sessionView.snapshot || sessionExpired" class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex-auto">
               <div class="flex gap-2 flex-wrap items-center">
                 <h2 class="font-extrabold text-base">{{ currentSubject === 'maogai' ? '毛概' : '马原' }} · 上次练习</h2>
@@ -1209,12 +1213,13 @@
             </div>
             <button v-if="!sessionExpired" @click="resumeQuiz" :disabled="isStartingQuiz"
               class="bg-brand-700 hover:bg-brand-800 text-white rounded-xl font-bold px-5 py-2.5 disabled:opacity-50">继续练习</button>
-            <button @click="discardSession" :disabled="isStartingQuiz" class="py-2 text-sm underline text-slate-600 dark:text-slate-300">放弃本轮</button>
           </div>
           <div class="flex items-center gap-2 flex-wrap text-xs text-slate-600 dark:text-slate-300" :class="sessionView.snapshot ? 'mt-3' : ''">
             <span role="status">{{ sessionMessage }}</span>
             <button v-if="currentUser" @click="refreshSession" :disabled="sessionView.status === 'syncing'"
               class="py-1 underline font-bold">{{ sessionView.status === 'offline' ? '重试续练同步' : '刷新记录' }}</button>
+            <button v-if="sessionView.snapshot || sessionExpired" @click="discardSession" :disabled="isStartingQuiz"
+              class="ml-auto py-1 underline text-slate-600 dark:text-slate-300">放弃本轮</button>
           </div>
         </template>
       </section>
@@ -2814,7 +2819,7 @@
 
           const applyQuizHistoryStatus = (nextStatus) => {
             // A cached page in browser history may predate a later device edit.
-            if (status.value === "setup" && nextStatus === "quiz" && sessionView.value.snapshot) {
+            if (status.value === "setup" && nextStatus === "quiz" && (sessionView.value.snapshot || sessionView.value.conflict)) {
               resumeQuiz();
               if (status.value !== "quiz") replaceQuizHistory("setup", 0);
               return;
@@ -3239,7 +3244,7 @@
             // different filters. Replay its IDs instead of the local defaults.
             if (!replayMode) return startQuiz(isMemorizeMode.value);
             if (isAuthTransitioning.value || !canStartRound()) return;
-            beginRound(replayMode, crypto.randomUUID());
+            beginRound(replayMode, QuizSession.newRoundId());
             currentIndex.value = 0;
             stats.value = { correct: 0, wrong: 0 };
             attempts.value = {};
@@ -4280,7 +4285,7 @@
           const sessionMessage = computed(() => {
             const view = sessionView.value;
             if (view.status === "conflict") return "另一台设备更新了练习，回到首页可选择保留的记录";
-            if (view.temporary && (view.status === "local" || view.pending)) return "本机存储异常，尚未同步的练习可能丢失";
+            if (view.temporary) return "本机存储异常，请先复制未保存的答题草稿";
             return {
               local: "练习保存在本机", syncing: "正在同步练习…", pending: "练习待同步",
               synced: "练习已同步", offline: "续练同步暂不可用，将自动重试",
@@ -4329,7 +4334,7 @@
           };
           const beginRound = (orderMode, resumedId = null) => {
             round = {
-              id: resumedId || crypto.randomUUID(), mode: orderMode, subject: currentSubject.value,
+              id: resumedId || QuizSession.newRoundId(), mode: orderMode, subject: currentSubject.value,
               bank: sessionBank(), resumed: Boolean(resumedId),
             };
             replayMode = null;
