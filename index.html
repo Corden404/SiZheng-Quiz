@@ -1312,7 +1312,7 @@
                   <button v-else-if="chartSelection.done < chartSelection.total" @click="practiceChapter(chartSelection.name, 'new')">练本章未做题</button>
                   <button v-else @click="practiceChapter(chartSelection.name, 'all')">再练本章</button>
                 </div>
-                <p class="chart-note">点选章节查看详情。错题率 = 答错题数 ÷ 已做题数，按每题最近一次判分统计。</p>
+                <p class="chart-note">点选章节查看详情。错题率按答错题数除以已做题数计算，每题只计最近一次判分。</p>
               </template>
               <div v-else class="chart-empty">
                 <svg aria-hidden="true" viewBox="0 0 64 46" width="64" height="46" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
@@ -2254,6 +2254,7 @@
               doneBtnText: '完成',
               progressText: '第 {{current}} 步，共 {{total}} 步',
               steps: [
+                { element: '.study-detail', popover: { title: '学习进度', description: '点开查看各章错题率和完成率，选中章节后可以直接重练错题。' } },
                 { element: '#guide-chapter', popover: { title: '1. 选择章节', description: '在这里选择你需要练习的书本章节。你可以单选或多选。' } },
                 { element: '#guide-type', popover: { title: '2. 选择题型', description: '筛选你想做的题型，比如只练单选题或者简答题。' } },
                 { element: '#guide-mode', popover: { title: '3. 刷题顺序', description: '选择顺序和随机抽题，决定题目队列的组织方式。' } },
