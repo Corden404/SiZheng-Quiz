@@ -140,7 +140,7 @@ body:has(.study-dialog[open]) {overflow:hidden}
 #app .glass-nav {margin-bottom:16px}
 .study-home {color:var(--ink);padding-bottom:10px;--selected:#a9daca}
 .dark .study-home {--selected:#277c69}
-.subject-tabs,.study-detail,.study-tools,.study-tools>div,.study-link,.quick-ten,.study-footer,.study-dock {display:flex;align-items:center}
+.subject-tabs,.study-detail,.study-tools,.study-tools>div,.study-link,.study-footer,.study-dock {display:flex;align-items:center}
 .subject-tabs {gap:22px;margin:24px 0}
 .subject-tabs>div {flex-shrink:0;background:var(--track);padding:4px;border-radius:14px;box-shadow:none}
 .subject-tabs button[aria-pressed] {padding:10px 30px;border-radius:11px;min-width:92px;font-weight:650}
@@ -156,8 +156,6 @@ body:has(.study-dialog[open]) {overflow:hidden}
 .study-tools>div {gap:22px}
 .study-link,.study-footer {font-size:13px;color:var(--secondary);gap:6px}
 .study-link:hover,.study-footer>*:hover,.pick-all:hover {color:var(--pine);text-decoration:underline}
-.quick-ten {gap:6px;border-radius:10px;padding:10px 15px;background:var(--wash);color:var(--pine);font-size:14px;font-weight:700}
-.quick-ten:hover {filter:brightness(.95)}
 .study-home .study-filters {margin:0;padding:24px 0;gap:0}
 .study-filters .section-card {min-width:0;padding:0 21px;border:0;border-radius:0;box-shadow:none;background:transparent}
 .study-filters .section-card h3 {margin-bottom:16px;font-size:16px;min-height:26px;gap:9px}
@@ -226,8 +224,7 @@ body:has(.study-dialog[open]) {overflow:hidden}
  .practice-sheet {border-radius:19px}
  .study-tools {padding:13px 15px;gap:6px}
  .study-tools h2 {font-size:17px}
- .study-tools .study-link,.quick-ten {font-size:12px;white-space:nowrap}
- .quick-ten {padding:8px 9px;gap:4px}
+ .study-tools .study-link {font-size:12px;white-space:nowrap}
  .study-tools>div {gap:12px}
  .study-home .study-filters {padding:0 15px}
  .study-filters .section-card {padding:17px 0}

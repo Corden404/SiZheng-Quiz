@@ -1355,10 +1355,6 @@
             <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>
             重置筛选
           </button>
-          <button class="quick-ten" @click="quickTen" :disabled="isStartingQuiz" title="忽略筛选，从本科目随机抽取 10 题">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>
-            全科随机 10 题
-          </button>
         </div>
       </div>
 
@@ -4454,20 +4450,11 @@
             if (!Number.isSafeInteger(randomCount.value) || randomCount.value < 1) return "请输入正整数";
             return "抽 " + Math.min(size, randomCount.value) + " / " + size + " 题";
           });
-          const quickTen = () => {
-            const pool = [...allQuestions.value];
-            for (let i = 0; i < Math.min(10, pool.length); ++i) {
-              const j = i + Math.floor(Math.random() * (pool.length - i));
-              [pool[i], pool[j]] = [pool[j], pool[i]];
-            }
-            startSubset(pool.slice(0, 10), false, "random");
-          };
-
-          const startSubset = (items, memorize = false, orderMode = "sequence") => {
+          const startSubset = items => {
             if (isAuthTransitioning.value || isStartingQuiz.value || !items.length || !canStartRound()) return;
             chapterDialog.value?.close();
-            beginRound(orderMode, QuizSession.newRoundId());
-            isMemorizeMode.value = memorize;
+            beginRound("sequence", QuizSession.newRoundId());
+            isMemorizeMode.value = false;
             queue.value = [...items];
             currentIndex.value = 0;
             stats.value = { correct: 0, wrong: 0 };
@@ -4683,7 +4670,7 @@
             selectedQuestionTags,
             questionTagOptions,
             selectedQuestionTagSummary,
-            startGuide, showIntro, quickTen, resetFilters, poolSize,
+            startGuide, showIntro, resetFilters, poolSize,
             reviewWrong, reviewUnanswered, startSubset,
             study, studyState, refreshStudy, chapterDialog, openChapters, practiceChapter,
             progressOpen, chapterChart, chartSelection, focusChapter, moveChapter,
