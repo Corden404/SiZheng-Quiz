@@ -119,6 +119,7 @@ test("replacement waits for confirmation, preserves drafts on cancel, and rememb
   await ui.startQuiz(true);
   const prompt = await render();
   assert.match(prompt, /上次练到第 2 \/ 2 题/);
+  assert.match(prompt.replace(/<[^>]+>/g, ""), /“继续上次练习”的记录会被替换，您的错题、标记和私人笔记不会被影响。/);
   assert.match(prompt, /不再显示此提示/);
   assert.doesNotMatch(prompt, /private draft/);
   assert.equal(ui.status.value, "setup");
