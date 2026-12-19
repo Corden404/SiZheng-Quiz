@@ -32,7 +32,7 @@ test("top navigation keeps the original single-row structure", () => {
 });
 
 test("export entry sits with the utility controls instead of crowding the title", () => {
-  assert.match(html, /<div class="flex items-center gap-2\.5">\s*<span class="study-brand-mark"><svg [^>]*>[\s\S]*?<\/svg><\/span>\s*<span class="nav-title-text[^"]*">思政刷题助手<\/span>\s*<\/div>/);
+  assert.match(html, /<div class="flex items-center gap-2\.5">\s*<span class="text-xl">📖<\/span>\s*<span class="nav-title-text[^"]*">思政刷题助手<\/span>\s*<\/div>/);
   assert.match(html, /<div class="nav-tools flex items-center gap-2">[\s\S]*?<button @click="showExportModal = true"/);
 });
 

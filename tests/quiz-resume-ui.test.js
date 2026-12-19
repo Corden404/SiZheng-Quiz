@@ -7,7 +7,7 @@ const { renderToString } = require("vue/server-renderer");
 const QuizSession = require("../src/quiz-session.js");
 
 const html = fs.readFileSync("index.html", "utf8");
-const template = html.slice(html.indexOf("<!-- 科目切换 Tab -->"), html.indexOf("<!-- 四栏并列布局 -->"));
+const template = html.slice(html.indexOf("<!-- 科目切换 Tab -->"), html.indexOf('<footer class="study-footer">'));
 const appScript = html.slice(html.indexOf("QuizBoot.start("), html.lastIndexOf("</script>"));
 
 async function guest(disk, nextChapter = "第一章") {
@@ -48,7 +48,12 @@ test("the Vue subject picker renders a saved round and restores live quiz state 
     removeItem: key => map.delete(key),
   };
   const before = await guest(disk);
-  assert.doesNotMatch(await before.render(), /继续练习/);
+  const initial = await before.render();
+  assert.match(initial, /class="resume-button" disabled/);
+  assert.equal(before.ui.canResume.value, false);
+  assert.ok(initial.indexOf("开始刷题") < initial.indexOf("开始背题"));
+  assert.ok(initial.indexOf("开始背题") < initial.indexOf("学习进度"));
+  assert.ok(initial.indexOf("学习进度") < initial.indexOf("继续上次练习"));
   await before.ui.startQuiz(false);
   before.ui.selectOption("A");
   before.ui.submitAnswer();
@@ -59,10 +64,13 @@ test("the Vue subject picker renders a saved round and restores live quiz state 
 
   const after = await guest(disk);
   const home = await after.render();
-  assert.match(home, /继续练习/);
+  assert.match(home, /继续上次练习/);
+  assert.equal(after.ui.canResume.value, true);
+  assert.doesNotMatch(home, /class="resume-button" disabled/);
   assert.match(home, /第 2 \/ 2 题 · 已答 1/);
   await after.ui.chooseSubject("mayuan");
   assert.match(await after.render(), /可续练/);
+  assert.equal(after.ui.canResume.value, false);
   await after.ui.chooseSubject("maogai");
   after.ui.resumeQuiz();
   assert.equal(after.ui.currentIndex.value, 1);

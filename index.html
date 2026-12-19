@@ -824,7 +824,7 @@
     <div v-cloak
       class="glass-nav sticky top-0 z-50 flex justify-between items-center mb-6 px-5 py-3.5 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700/40 transition-colors duration-300">
       <div class="flex items-center gap-2.5">
-        <span class="study-brand-mark"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9"><path d="M12 6q-5-4-10-2v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15"/></svg></span>
+        <span class="text-xl">📖</span>
         <span class="nav-title-text font-extrabold text-lg text-slate-800 dark:text-slate-100 tracking-tight">思政刷题助手</span>
       </div>
       <div class="nav-tools flex items-center gap-2">
@@ -832,13 +832,13 @@
           class="nav-export-button"
           aria-label="导出错题"
           title="导出错题">
-          <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4q0 2 2 2h12q2 0 2-2v-4"/></svg>
+          <span class="text-base leading-none">⇩</span>
           <span class="nav-export-label">导出错题</span>
         </button>
         <button @click="toggleDarkMode" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
           title="切换深色模式" :aria-pressed="isDark">
-          <svg v-if="isDark" aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9"><path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11z"/></svg>
-          <svg v-else aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9"><path d="M17 12a5 5 0 1 1-10 0 5 5 0 1 1 10 0zM12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+          <span v-if="isDark">🌙</span>
+          <span v-else>☀️</span>
         </button>
         <a href="https://github.com/Corden404/MaoGai-Quiz-Tool/" target="_blank"
           class="nav-github-link p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-500 dark:text-slate-400 flex items-center justify-center"
@@ -1169,7 +1169,7 @@
     <!-- 1. 设置页面 (Setup Page - Redesigned) -->
     <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning" class="study-home">
       <!-- 科目切换 Tab -->
-      <div class="subject-tabs">
+      <div class="flex justify-center mb-6 subject-tabs">
         <div class="bg-slate-200/50 dark:bg-surface-800 p-1 rounded-2xl flex shadow-inner overflow-x-auto w-full sm:w-auto custom-scrollbar">
           <button :aria-pressed="currentSubject === 'maogai'" @click="chooseSubject('maogai')" :disabled="bankState.maogai === 'loading'"
             :class="currentSubject === 'maogai' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
@@ -1186,7 +1186,185 @@
               aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
         </div>
-        <span class="subject-name">{{ currentSubject === 'mayuan' ? '马克思主义基本原理' : '毛泽东思想和中国特色社会主义理论体系概论' }}</span>
+      </div>
+
+      <!-- 四栏并列布局 -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-5">
+
+        <!-- ① 选择章节 -->
+        <div id="guide-chapter"
+          class="section-card bg-white dark:bg-surface-800 p-4 sm:p-5 border border-slate-200/60 dark:border-slate-700/40 shadow-sm">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
+              <span class="text-brand-500 font-extrabold">1.</span> 选择章节
+            </h3>
+            <button @click="selectAllChapters"
+              class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700/60 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition font-medium">
+              全选/反选
+            </button>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5" :class="{ 'long-chapters': currentSubject === 'mayuan' }">
+            <button v-for="chap in config.chapters" :key="chap" @click="toggleSelection(selectedChapters, chap)"
+              :aria-pressed="selectedChapters.includes(chap)" :title="chap"
+              :class="selectedChapters.includes(chap)
+                ? 'bg-brand-50 dark:bg-brand-900/15 border-brand-500 dark:border-brand-500/60 text-brand-700 dark:text-brand-300'
+                : 'bg-transparent border-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/40'"
+              class="w-full flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl border-[1.5px] text-sm transition-all duration-200 group">
+              <div :class="selectedChapters.includes(chap)
+                  ? 'bg-brand-500 border-brand-500'
+                  : 'border-slate-300 dark:border-slate-600 group-hover:border-brand-400'"
+                class="w-4 h-4 sm:w-[18px] sm:h-[18px] rounded-[4px] sm:rounded-[5px] border-2 flex items-center justify-center flex-shrink-0 transition-colors">
+                <svg v-if="selectedChapters.includes(chap)" class="w-2.5 h-2.5 sm:w-3 sm:h-3 text-white" fill="none"
+                  viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+                </svg>
+              </div>
+              <span class="font-medium truncate text-xs sm:text-sm"
+                :class="selectedChapters.includes(chap) ? 'font-semibold' : ''">{{ chap
+                }}</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="guide-type"
+          class="section-card bg-white dark:bg-surface-800 p-4 sm:p-5 border border-slate-200/60 dark:border-slate-700/40 shadow-sm">
+          <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-3 sm:mb-4 flex items-center gap-2">
+            <span class="text-brand-500 font-extrabold">2.</span> 选择题型
+          </h3>
+          <div class="grid grid-cols-3 sm:grid-cols-2 gap-2 sm:gap-2.5">
+            <button v-for="t in config.types" :key="t" :aria-pressed="selectedTypes.includes(t)" @click="toggleSelection(selectedTypes, t)" :class="selectedTypes.includes(t)
+                ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
+                : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
+              class="icon-card flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 rounded-2xl border-[1.5px] transition-all duration-200 cursor-pointer group">
+              <div
+                :class="selectedTypes.includes(t)
+                  ? 'bg-brand-500 text-white'
+                  : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'"
+                class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-xl transition-colors">
+                <span>{{ getTypeIcon(t) }}</span>
+              </div>
+              <span class="text-[10px] sm:text-xs font-semibold text-center leading-tight"
+                :class="selectedTypes.includes(t) ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'">{{
+                t }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- ③ 刷题模式 -->
+        <div id="guide-mode"
+          class="section-card bg-white dark:bg-surface-800 p-4 sm:p-5 border border-slate-200/60 dark:border-slate-700/40 shadow-sm">
+          <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-3 sm:mb-4 flex items-center gap-2">
+            <span class="text-brand-500 font-extrabold">3.</span> 刷题顺序
+          </h3>
+          <div class="grid grid-cols-2 gap-2 sm:gap-2.5">
+            <label
+              v-for="m in [{val:'sequence', label:'顺序练习', icon:'📋'}, {val:'random', label:'随机抽题', icon:'🔀'}]"
+              :key="m.val" class="cursor-pointer block m-0">
+              <input type="radio" v-model="mode" :value="m.val" class="sr-only peer" />
+              <div :class="mode === m.val
+                  ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
+                  : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
+                class="icon-card flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 rounded-2xl border-[1.5px] transition-all duration-200 group h-full">
+                <div
+                  :class="mode === m.val
+                    ? 'bg-brand-500 text-white'
+                    : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'"
+                  class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-xl transition-colors">
+                  <span>{{ m.icon }}</span>
+                </div>
+                <span class="text-[10px] sm:text-xs font-semibold text-center leading-tight"
+                  :class="mode === m.val ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'">{{
+                  m.label }}</span>
+              </div>
+            </label>
+          </div>
+
+          <!-- 模式额外输入 -->
+          <div v-if="mode === 'random'" class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <span>抽取数量:</span>
+            <input type="number" min="1" step="1" required v-model.number="randomCount" aria-label="抽取数量"
+              :aria-invalid="!Number.isSafeInteger(randomCount) || randomCount < 1"
+              @input="dismissCountWarning"
+              class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1 w-20 text-center outline-none focus:border-brand-500 transition" />
+          </div>
+        </div>
+
+        <!-- ④ 题目标签 -->
+        <div id="guide-question-tags"
+          class="section-card bg-white dark:bg-surface-800 p-4 sm:p-5 border border-slate-200/60 dark:border-slate-700/40 shadow-sm">
+          <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-3 sm:mb-4 flex items-center gap-2">
+            <span class="text-brand-500 font-extrabold">4.</span> 题目标签
+          </h3>
+          <div class="grid grid-cols-2 gap-2 sm:gap-2.5">
+            <button v-for="tag in questionTagOptions" :key="tag.value"
+              @click="toggleQuestionFilterTag(tag.value)"
+              :aria-pressed="selectedQuestionTags.includes(tag.value)"
+              :class="selectedQuestionTags.includes(tag.value)
+                ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
+                : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
+              class="icon-card flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 rounded-2xl border-[1.5px] transition-all duration-200 cursor-pointer group">
+              <div
+                :class="selectedQuestionTags.includes(tag.value)
+                  ? 'bg-brand-500 text-white'
+                  : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'"
+                class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-xl transition-colors">
+                <span>{{ tag.icon }}</span>
+              </div>
+              <span class="text-[10px] sm:text-xs font-semibold text-center leading-tight"
+                :class="selectedQuestionTags.includes(tag.value)
+                  ? 'text-brand-700 dark:text-brand-300'
+                  : 'text-slate-500 dark:text-slate-400'">
+                {{ tag.label }}
+              </span>
+            </button>
+          </div>
+          <div v-if="selectedQuestionTags.includes('mistake')"
+            class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <span>错题次数 ≥</span>
+            <input type="number" min="1" v-model.number="mistakeMinCount"
+              class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1 w-16 text-center outline-none focus:border-brand-500 transition" />
+            <span>次</span>
+          </div>
+          <div v-if="selectedQuestionTags.includes('global_mistake')"
+            class="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
+            <span>错误率 ≥</span>
+            <input type="number" min="0" max="100" v-model.number="globalMistakeMinRate"
+              class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1 w-16 text-center outline-none focus:border-brand-500 transition" />
+            <span>%</span>
+            <span class="text-[11px] text-slate-400">（人数≥10）</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CTA 按钮：分体式设计 (3:1) -->
+      <div
+        class="flex rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(14,146,104,0.3)] transition-all duration-300 hover:shadow-[0_12px_40px_rgba(14,146,104,0.45)] hover:-translate-y-0.5 mt-4 sm:mt-5">
+        <!-- 左侧：常规刷题 (占比 3) -->
+        <button id="guide-start" @click="startQuiz(false)"
+          :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
+          class="flex-[3] bg-gradient-to-r from-[#0e9268] to-[#1ab47f] text-white font-extrabold py-4 text-lg flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all">
+          <svg v-if="isStartingQuiz" class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg"
+            fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor"
+              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+            </path>
+          </svg>
+          {{ isStartingQuiz ? '正在拉取数据...' : '开始刷题' }}
+        </button>
+
+        <!-- 中间分隔线 -->
+        <div class="w-px bg-white/30 self-stretch z-10 relative"></div>
+
+        <!-- 右侧：开始背题 (占比 1) -->
+        <button @click="startQuiz(true)"
+          :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
+          class="flex-[1] bg-gradient-to-r from-cyan-700 to-teal-700 text-white font-extrabold py-4 text-sm sm:text-lg flex justify-center items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all"
+          title="背题模式：直接显示答案与解析，不计对错">
+          <span class="tracking-widest">开始背题</span>
+        </button>
+      </div>
+      <div class="study-actions">
         <button class="study-detail" @click="openChapters" aria-haspopup="dialog" :aria-expanded="progressOpen">
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="2">
             <path d="M3 3v18h18M7 14l4-5 4 3 6-8M16 4h5v5"/>
@@ -1194,10 +1372,19 @@
           学习进度
           <span v-if="studyState.failed || studyState.temporary" aria-label="学习记录异常">!</span>
         </button>
+        <button class="resume-button" @click="resumeQuiz"
+          :disabled="!canResume || isStartingQuiz" :aria-describedby="canResume ? 'resume-info' : undefined"
+          :title="canResume ? sessionSummary(sessionView.snapshot) : sessionView.conflict ? '请先选择要保留的记录' : sessionExpired ? '题库版本不匹配' : '本科目暂无未完成的练习'">
+          <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/>
+          </svg>
+          继续上次练习
+        </button>
       </div>
 
-      <section v-if="sessionView.snapshot || sessionExpired || sessionView.conflict || sessionView.pending || sessionView.status === 'offline'"
-        aria-label="续练记录" class="resume-block mx-auto mb-5 p-4 sm:p-5 rounded-2xl border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-surface-800 text-slate-800 dark:text-slate-100">
+      <section v-if="sessionView.conflict || sessionView.snapshot || sessionExpired || sessionView.pending || sessionView.status === 'offline'"
+        aria-label="续练记录" class="resume-block text-slate-600 dark:text-slate-300"
+        :class="{ 'resume-conflict': sessionView.conflict }">
         <template v-if="sessionView.conflict">
           <h2 class="font-bold">两台设备的练习不同，请选择要保留的记录</h2>
           <div class="grid sm:grid-cols-2 gap-3 mt-3">
@@ -1211,31 +1398,28 @@
           </div>
         </template>
         <template v-else>
-          <div v-if="sessionView.snapshot || sessionExpired" class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex-auto">
-              <div class="flex gap-2 flex-wrap items-center">
-                <h2 class="font-extrabold text-base">{{ currentSubject === 'maogai' ? '毛概' : '马原' }} · 上次练习</h2>
-                <span class="text-xs text-slate-500 dark:text-slate-400">{{ sessionTime(sessionView.updatedAt) }}</span>
-              </div>
-              <p class="text-sm mt-1">{{ sessionExpired ? '题库版本不匹配，请重新开始。' : sessionSummary(sessionView.snapshot) }}</p>
-            </div>
-            <button v-if="!sessionExpired" @click="resumeQuiz" :disabled="isStartingQuiz"
-              class="bg-brand-700 hover:bg-brand-800 text-white rounded-xl font-bold px-5 py-2.5 disabled:opacity-50">继续练习</button>
-          </div>
-          <div class="flex items-center gap-2 flex-wrap text-xs text-slate-600 dark:text-slate-300" :class="sessionView.snapshot ? 'mt-3' : ''">
+          <p v-if="sessionExpired" role="alert">题库版本不匹配，请重新开始。</p>
+          <p v-else-if="canResume" id="resume-info">
+            <strong>上次练习</strong> · {{ sessionSummary(sessionView.snapshot) }} · {{ sessionTime(sessionView.updatedAt) }}
+          </p>
+          <div class="flex items-center justify-center gap-3 flex-wrap text-xs">
             <span role="status">{{ sessionMessage }}</span>
             <button v-if="currentUser" @click="refreshSession" :disabled="sessionView.status === 'syncing'"
-              class="py-1 underline font-bold">{{ sessionView.status === 'offline' ? '重试续练同步' : '刷新记录' }}</button>
-            <button v-if="sessionView.snapshot || sessionExpired" @click="discardSession" :disabled="isStartingQuiz"
-              class="ml-auto py-1 underline text-slate-600 dark:text-slate-300">放弃本轮</button>
+              class="py-1 underline">{{ sessionView.status === 'offline' ? '重试续练同步' : '刷新记录' }}</button>
+            <button v-if="sessionView.snapshot || sessionExpired" @click="discardSession" :disabled="isStartingQuiz" class="py-1 underline">放弃本轮</button>
           </div>
         </template>
       </section>
-      <div v-else-if="currentUser" class="flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400 mb-4">
+      <div v-else-if="currentUser" class="mt-3 text-center text-xs text-slate-500 dark:text-slate-400">
         <button @click="refreshSession" :disabled="sessionView.status === 'syncing'" class="underline py-1">
           {{ sessionView.status === 'syncing' ? '正在检查续练记录…' : '检查其他设备的练习' }}
         </button>
       </div>
+      <!-- 选择摘要 -->
+      <p class="text-center text-xs text-slate-400 dark:text-slate-500 mt-3 leading-relaxed">
+        <span aria-live="polite">{{ poolSize }}</span> · {{ selectedChapters.length }} 章 · {{ selectedTypes.length }} 种题型 · {{ modeLabels[mode] || mode }} · {{ selectedQuestionTagSummary }}
+        <button @click="resetFilters" class="ml-2 text-slate-500 dark:text-slate-400 hover:underline">重置筛选</button>
+      </p>
 
       <dialog ref="chapterDialog" aria-labelledby="chapters-heading" class="study-dialog"
         @click.self="chapterDialog.close()" @close="progressOpen = false">
@@ -1347,206 +1531,6 @@
         </div>
       </dialog>
 
-      <div class="practice-sheet">
-      <div class="study-tools">
-        <h2>练习设置</h2>
-        <div>
-          <button @click="resetFilters" class="study-link">
-            <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9"><path d="M4 4v6h6M4 10a8 8 0 1 1 1 7"/></svg>
-            重置筛选
-          </button>
-        </div>
-      </div>
-
-      <!-- 四栏并列布局 -->
-      <div class="grid grid-cols-1 md:grid-cols-4 gap-3 sm:gap-4 mb-4 sm:mb-5 study-filters">
-
-        <!-- ① 选择章节 -->
-        <div id="guide-chapter"
-          class="section-card bg-white dark:bg-surface-800 p-4 sm:p-5 border border-slate-200/60 dark:border-slate-700/40 shadow-sm">
-          <div class="flex justify-between items-center">
-            <h3 class="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <span class="text-brand-500 font-extrabold">1.</span> 选择章节
-            </h3>
-            <button @click="selectAllChapters" class="pick-all">
-              {{ selectedChapters.length === config.chapters.length ? "清空章节" : "全部章节" }}
-            </button>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5 chapter-select custom-scrollbar" :class="{ 'brief-chapters': currentSubject === 'maogai' }">
-            <button v-for="chap in config.chapters" :key="chap" @click="toggleSelection(selectedChapters, chap)"
-              :aria-pressed="selectedChapters.includes(chap)" :title="chap"
-              :class="selectedChapters.includes(chap)
-                ? 'bg-brand-50 dark:bg-brand-900/15 border-brand-500 dark:border-brand-500/60 text-brand-700 dark:text-brand-300'
-                : 'bg-transparent border-transparent text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-700/40'"
-              class="w-full flex items-center gap-2 sm:gap-3 px-2.5 sm:px-3 py-2 sm:py-2.5 rounded-xl border-[1.5px] text-sm transition-all duration-200 group">
-              <div :class="selectedChapters.includes(chap)
-                  ? 'bg-brand-500 border-brand-500'
-                  : 'border-slate-300 dark:border-slate-600 group-hover:border-brand-400'"
-                class="w-4 h-4 sm:w-[18px] sm:h-[18px] rounded-[4px] sm:rounded-[5px] border-2 flex items-center justify-center flex-shrink-0 transition-colors">
-                <svg v-if="selectedChapters.includes(chap)" class="w-2.5 h-2.5 sm:w-3 sm:h-3 text-white" fill="none"
-                  viewBox="0 0 24 24" stroke="currentColor" stroke-width="3">
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
-                </svg>
-              </div>
-              <span class="font-medium truncate text-xs sm:text-sm"
-                :class="selectedChapters.includes(chap) ? 'font-semibold' : ''">{{ chap
-                }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div id="guide-type"
-          class="section-card bg-white dark:bg-surface-800 p-4 sm:p-5 border border-slate-200/60 dark:border-slate-700/40 shadow-sm">
-          <div class="flex justify-between items-center">
-            <h3 class="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-              <span class="text-brand-500 font-extrabold">2.</span> 选择题型
-            </h3>
-            <button class="pick-all" @click="selectedTypes = selectedTypes.length === config.types.length ? [] : [...config.types]">
-              {{ selectedTypes.length === config.types.length ? '清空题型' : '全部题型' }}
-            </button>
-          </div>
-          <div class="grid grid-cols-3 sm:grid-cols-2 gap-2 sm:gap-2.5">
-            <button v-for="t in config.types" :key="t" :aria-pressed="selectedTypes.includes(t)" @click="toggleSelection(selectedTypes, t)" :class="selectedTypes.includes(t)
-                ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
-                : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
-              class="icon-card flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 rounded-2xl border-[1.5px] transition-all duration-200 cursor-pointer group">
-              <div
-                :class="selectedTypes.includes(t)
-                  ? 'bg-brand-500 text-white'
-                  : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'"
-                class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-xl transition-colors">
-                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path :d="getTypeIcon(t)"/></svg>
-              </div>
-              <span class="text-[10px] sm:text-xs font-semibold text-center leading-tight"
-                :class="selectedTypes.includes(t) ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'">{{
-                t }}</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- ③ 刷题模式 -->
-        <div id="guide-mode"
-          class="section-card bg-white dark:bg-surface-800 p-4 sm:p-5 border border-slate-200/60 dark:border-slate-700/40 shadow-sm">
-          <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-3 sm:mb-4 flex items-center gap-2">
-            <span class="text-brand-500 font-extrabold">3.</span> 刷题顺序
-          </h3>
-          <div class="grid grid-cols-2 gap-2 sm:gap-2.5">
-            <label
-              v-for="m in [{val:'sequence', label:'顺序练习', icon:'M9 5h12M9 12h12M9 19h12M3 5h1m-1 7h1m-1 7h1'}, {val:'random', label:'随机抽题', icon:'M3 5h2c7 0 7 14 14 14h2m-4-4 4 4-4 4M3 19h2q3 0 5-4m4-6q2-4 5-4h2m-4-4 4 4-4 4'}]"
-              :key="m.val" class="cursor-pointer block m-0">
-              <input type="radio" v-model="mode" :value="m.val" class="sr-only peer" />
-              <div :class="mode === m.val
-                  ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
-                  : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
-                class="icon-card flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 rounded-2xl border-[1.5px] transition-all duration-200 group h-full">
-                <div
-                  :class="mode === m.val
-                    ? 'bg-brand-500 text-white'
-                    : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'"
-                  class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-xl transition-colors">
-                  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path :d="m.icon"/></svg>
-                </div>
-                <span class="text-[10px] sm:text-xs font-semibold text-center leading-tight"
-                  :class="mode === m.val ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'">{{
-                  m.label }}</span>
-              </div>
-            </label>
-          </div>
-
-          <p class="order-hint">{{ mode === 'random' ? '从所选范围随机抽题，本轮不重复。' : '按章节顺序练习，保留章内原始题序。' }}</p>
-          <!-- 模式额外输入 -->
-          <div v-if="mode === 'random'" class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-            <span>抽取数量</span>
-            <input type="number" min="1" step="1" required v-model.number="randomCount" aria-label="抽取数量"
-              :aria-invalid="!Number.isSafeInteger(randomCount) || randomCount < 1"
-              @input="dismissCountWarning"
-              class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1 w-20 text-center outline-none focus:border-brand-500 transition" />
-          </div>
-        </div>
-
-        <!-- ④ 题目标签 -->
-        <div id="guide-question-tags"
-          class="section-card bg-white dark:bg-surface-800 p-4 sm:p-5 border border-slate-200/60 dark:border-slate-700/40 shadow-sm">
-          <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-3 sm:mb-4 flex items-center gap-2">
-            <span class="text-brand-500 font-extrabold">4.</span> 题目标签
-          </h3>
-          <div class="grid grid-cols-2 gap-2 sm:gap-2.5">
-            <button v-for="tag in questionTagOptions" :key="tag.value"
-              @click="toggleQuestionFilterTag(tag.value)"
-              :aria-pressed="selectedQuestionTags.includes(tag.value)"
-              :class="selectedQuestionTags.includes(tag.value)
-                ? 'border-brand-500 dark:border-brand-500/60 bg-brand-50/80 dark:bg-brand-900/15'
-                : 'border-slate-200/80 dark:border-slate-700/50 hover:border-slate-300 dark:hover:border-slate-600'"
-              class="icon-card flex flex-col items-center justify-center gap-1.5 sm:gap-2 p-3 sm:p-4 rounded-2xl border-[1.5px] transition-all duration-200 cursor-pointer group">
-              <div
-                :class="selectedQuestionTags.includes(tag.value)
-                  ? 'bg-brand-500 text-white'
-                  : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'"
-                class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-xl transition-colors">
-                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path :d="tag.icon"/></svg>
-              </div>
-              <span class="text-[10px] sm:text-xs font-semibold text-center leading-tight"
-                :class="selectedQuestionTags.includes(tag.value)
-                  ? 'text-brand-700 dark:text-brand-300'
-                  : 'text-slate-500 dark:text-slate-400'">
-                {{ tag.label }}
-              </span>
-            </button>
-          </div>
-          <div v-if="selectedQuestionTags.includes('mistake')"
-            class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-            <span>错题次数 ≥</span>
-            <input type="number" min="1" v-model.number="mistakeMinCount"
-              class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1 w-16 text-center outline-none focus:border-brand-500 transition" />
-            <span>次</span>
-          </div>
-          <div v-if="selectedQuestionTags.includes('global_mistake')"
-            class="mt-3 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
-            <span>错误率 ≥</span>
-            <input type="number" min="0" max="100" v-model.number="globalMistakeMinRate"
-              class="border border-slate-200 dark:border-slate-600 dark:bg-slate-700 rounded-lg px-2 py-1 w-16 text-center outline-none focus:border-brand-500 transition" />
-            <span>%</span>
-            <span class="text-[11px] text-slate-400">（人数≥10）</span>
-          </div>
-        </div>
-      </div>
-
-      <div class="study-dock">
-        <div class="study-selection">
-          <strong aria-live="polite">{{ poolSize }}</strong>
-          <p>{{ selectedChapters.length }} 章 · {{ selectedTypes.length }} 种题型<span> · {{ modeLabels[mode] || mode }} · {{ selectedQuestionTagSummary }}</span></p>
-        </div>
-      <!-- 练习入口 -->
-      <div
-        class="flex rounded-2xl overflow-hidden shadow-[0_8px_32px_rgba(14,146,104,0.3)] transition-all duration-300 hover:shadow-[0_12px_40px_rgba(14,146,104,0.45)] hover:-translate-y-0.5 mt-4 sm:mt-5">
-        <!-- 常规刷题 -->
-        <button id="guide-start" @click="startQuiz(false)"
-          :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
-          class="flex-[3] bg-gradient-to-r from-[#0e9268] to-[#1ab47f] text-white font-extrabold py-4 text-lg flex justify-center items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all">
-          <svg v-if="isStartingQuiz" class="animate-spin h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg"
-            fill="none" viewBox="0 0 24 24">
-            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-            <path class="opacity-75" fill="currentColor"
-              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
-            </path>
-          </svg>
-          {{ isStartingQuiz ? '正在拉取数据...' : '开始刷题' }}
-          <svg v-if="!isStartingQuiz" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.9"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
-        </button>
-
-        <!-- 中间分隔线 -->
-        <div class="w-px bg-white/30 self-stretch z-10 relative"></div>
-
-        <!-- 背题 -->
-        <button @click="startQuiz(true)"
-          :disabled="selectedChapters.length===0 || selectedTypes.length===0 || isStartingQuiz"
-          class="flex-[1] bg-gradient-to-r from-cyan-700 to-teal-700 text-white font-extrabold py-4 text-sm sm:text-lg flex justify-center items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed hover:brightness-110 active:brightness-95 transition-all"
-          title="背题模式：直接显示答案与解析，不计对错">
-          <span>开始背题</span>
-        </button>
-      </div>
-      </div>
-      </div>
       <footer class="study-footer">
         <button @click="startGuide">使用指南</button>
         <button @click="showIntro">使用说明</button>
@@ -2250,11 +2234,11 @@
               doneBtnText: '完成',
               progressText: '第 {{current}} 步，共 {{total}} 步',
               steps: [
-                { element: '.study-detail', popover: { title: '学习进度', description: '点开查看各章错题率和完成率，选中章节后可以直接重练错题。' } },
                 { element: '#guide-chapter', popover: { title: '1. 选择章节', description: '在这里选择你需要练习的书本章节。你可以单选或多选。' } },
                 { element: '#guide-type', popover: { title: '2. 选择题型', description: '筛选你想做的题型，比如只练单选题或者简答题。' } },
                 { element: '#guide-mode', popover: { title: '3. 刷题顺序', description: '选择顺序和随机抽题，决定题目队列的组织方式。' } },
                 { element: '#guide-question-tags', popover: { title: '4. 题目标签', description: '可同时选择多个错题、全网易错、星标、重点或难记标签，练习命中任一标签的题目。' } },
+                { element: '.study-detail', popover: { title: '学习进度', description: '点开查看各章错题率和完成率，选中章节后可以直接重练错题。' } },
                 { element: '#guide-start', popover: { title: '准备就绪！', description: '点击开始你的刷题之旅吧！祝逢考必过！✨' } },
               ],
 
@@ -2789,12 +2773,12 @@
           const mode = ref("sequence");
           const selectedQuestionTags = ref(["all"]);
           const questionTagOptions = [
-            { value: "all", label: "所有题目", icon: "M12 6q-5-4-10-2v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15" },
-            { value: "mistake", label: "错题巩固", icon: "M3 10a9 9 0 1 1 1 7M3 4v6h6m1 0 5 5m-5 0 5-5" },
-            { value: "global_mistake", label: "全网易错", icon: "M12 22c-5 0-8-3-8-8 0-3 2-6 4-8-1 3 1 5 2 5 2-2 3-5 2-9 6 4 8 9 8 12 0 5-3 8-8 8zM9 19c0-2 2-3 3-5 1 2 3 3 3 5" },
-            { value: "star", label: "星标练习", icon: "M12 2l3 6.5 7 .8-5.2 5 1.4 7-6.2-3.4-6.2 3.4 1.4-7-5.2-5 7-.8z" },
-            { value: "key", label: "重点练习", icon: "M14 2l8 8-2 2-2-1-5 5v3l-8-8h3l5-5-1-2zM9 15l-6 6" },
-            { value: "hard", label: "难记练习", icon: "M9 4a3 3 0 0 0-4 3q-4 3-1 7a4 4 0 0 0 3 6q4 3 5-1V5q-1-4-4-2M15 4a3 3 0 0 1 4 3q4 3 1 7a4 4 0 0 1-3 6q-4 3-5-1M5 7q3 0 3 3m11-3q-3 0-3 3m-4 6q-2-3-5-1m5 1q2-3 5-1" },
+            { value: "all", label: "所有题目", icon: "📚" },
+            { value: "mistake", label: "错题巩固", icon: "❌" },
+            { value: "global_mistake", label: "全网易错", icon: "🔥" },
+            { value: "star", label: "星标练习", icon: "⭐" },
+            { value: "key", label: "重点练习", icon: "📌" },
+            { value: "hard", label: "难记练习", icon: "🧠" },
           ];
           const selectedQuestionTagSummary = computed(() =>
             QuestionTags.getQuestionTagSummary(selectedQuestionTags.value),
@@ -2833,16 +2817,15 @@
             random: "随机抽题",
           };
 
-          const typeIcons = {
-            单项选择题: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0zM8 12l3 3 5-6",
-            多项选择题: "M3 6l2 2 4-5m3 3h9M3 13l2 2 4-5m3 3h9M4 20h3m5 0h9",
-            辨析题: "M12 3v17m-5 1h10M3 6h18M5 6l-4 9q4 4 8 0L5 6zm14 0-4 9q4 4 8 0l-4-9z",
-            简答题: "M4 16 17 3l4 4-13 13-5 1zM14 6l4 4M13 21h8",
-            材料分析题: "M4 3v17h17M9 15V9m5 6V4m5 11v-4",
-            论述题: "M5 2h10l4 4v16H5zM14 2v5h5M9 12h6m-6 4h6",
-            考研真题: "M2 9 12 4l10 5-10 5zM6 12v5q6 5 12 0v-5m4-3v7",
+          // Type icon mapping
+          const getTypeIcon = (type) => {
+            const iconMap = {
+              '单项选择题': '◉', '多项选择题': '▦',
+              '辨析题': '⚖', '简答题': '✍',
+              '材料分析题': '📊', '论述题': '📃'
+            };
+            return iconMap[type] || '❓';
           };
-          const getTypeIcon = type => typeIcons[type] || typeIcons.考研真题;
 
           // 答题状态
           const userSelection = ref([]);
@@ -4509,6 +4492,8 @@
           const sessionBank = () => window.quizAssets[currentSubject.value].hash;
           const sessionExpired = computed(() => sessionView.value.invalid ||
             (sessionView.value.snapshot && sessionView.value.snapshot.bank !== sessionBank()));
+          const canResume = computed(() => Boolean(sessionView.value.snapshot) &&
+            !sessionExpired.value && !sessionView.value.conflict);
           const sessionSummary = QuizSession.summary;
           const sessionTime = time => time ? new Date(time).toLocaleString("zh-CN", {
             month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false,
@@ -4674,7 +4659,7 @@
             reviewWrong, reviewUnanswered, startSubset,
             study, studyState, refreshStudy, chapterDialog, openChapters, practiceChapter,
             progressOpen, chapterChart, chartSelection, focusChapter, moveChapter,
-            sessionViews, sessionView, sessionMessage, sessionSummary, sessionTime, sessionExpired,
+            sessionViews, sessionView, sessionMessage, sessionSummary, sessionTime, sessionExpired, canResume,
             resumeQuiz, resolveSession, discardSession, refreshSession,
             isMemorizeMode,
             randomCount, dismissCountWarning,
