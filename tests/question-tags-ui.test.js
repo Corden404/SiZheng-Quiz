@@ -39,7 +39,7 @@ test("renders a fourth mandatory multi-select question tag section", () => {
     /<div id="guide-question-tags"\s+class="section-card bg-white/,
   );
   assert.match(html, /<span class="text-brand-500 font-extrabold">4\.<\/span> 题目标签/);
-  assert.match(html, /\{ value: "global_mistake", label: "全网易错", icon: "🔥" \}/);
+  assert.match(html, /\{ value: "global_mistake", label: "全网易错", icon: "[^"]+" \}/);
   assert.match(html, /v-for="tag in questionTagOptions"/);
   assert.match(html, /@click="toggleQuestionFilterTag\(tag\.value\)"/);
   assert.match(html, /selectedQuestionTags\.includes\(tag\.value\)/);

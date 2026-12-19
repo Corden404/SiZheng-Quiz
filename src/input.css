@@ -33,8 +33,11 @@
 .study-figures>* { flex:1; display:flex; flex-direction:column; align-items:center; border-left:1px solid var(--hairline); gap:2px }
 .study-figures span { font-size:13px; color: var(--secondary) }
 .study-figures b { font-size:22px; line-height:1.3 }
-.study-figures button:not(:disabled) b { color:#c46226 }
-.dark .study-figures button:not(:disabled) b { color:#fdba74 }
+.study-figures button:not(:disabled) b {color:var(--pine)}
+.study-figures button:last-child:not(:disabled) b {color:#c46226}
+.study-figures button:not(:disabled) span::after { content:" ›";font-size:14px }
+.study-figures button:not(:disabled):hover span {text-decoration:underline}
+.dark .study-figures button:last-child:not(:disabled) b { color:#fdba74 }
 .study-detail { gap:4px; padding:11px 16px; background:var(--wash); color:var(--pine); border-radius:12px; font-weight:700; font-size:14px }
 .study-dialog { padding:0; margin:auto; border-radius:22px; background:var(--paper); width:min(94vw,640px); max-height:86dvh; overscroll-behavior:contain }
 .study-dialog::backdrop { background:#09232070; backdrop-filter:blur(3px) }
@@ -85,9 +88,13 @@
 .chapter-count { font-size:11px; font-variant-numeric:tabular-nums; margin-left:auto; color:var(--secondary) }
 .study-filters .section-card { min-width:0; padding:17px; border:1px solid var(--hairline); box-shadow:none; background:var(--paper) }
 .study-filters .section-card h3 {margin-bottom:12px}
+.study-filters #guide-chapter h3 {margin:0}
+.study-filters #guide-chapter>div:first-child {margin-bottom:12px}
+.study-filters .chapter-select button>span {min-width:0}
+.study-filters .chapter-count {flex-shrink:0}
 .study-filters .section-card h3 span { color:var(--pine); font-size:14px }
 .study-filters .section-card .icon-card { padding:11px 4px; border-width:1px; border-radius:12px; gap:7px; min-height:78px }
-.study-filters .icon-card>div {width:30px; height:30px; border-radius:9px; font-size:16px}
+.study-filters .icon-card>div {width:30px; height:30px; border-radius:9px; color:var(--secondary); background:transparent}
 .study-filters .icon-card>span {font-size:13px}
 .study-filters .icon-card.border-brand-500 { border-color:#99d8c0; background-color:var(--wash) }
 .study-filters .icon-card.border-brand-500>div {background-color:transparent;color:var(--pine);font-size:21px}
@@ -110,11 +117,18 @@
 .study-dock button:last-child {background:var(--wash);color:var(--pine); flex:1}
 .study-footer { display:flex; justify-content:center; align-items:center; gap:20px; margin:22px 0 6px; font-size:12px }
 @media (min-width:768px) {
- .study-filters {grid-template-columns:1.14fr 1fr .96fr 1fr}
- .chapter-select {max-height:272px; overflow:auto; padding-right:4px; scrollbar-width:thin}
+ .study-home .study-filters {grid-template-columns:1.19fr 1fr .96fr 1fr}
+ .chapter-select {max-height:266px; overflow:auto; scrollbar-width:thin}
+ .study-filters .brief-chapters {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .study-filters .brief-chapters button {padding:12px 7px;gap:5px}
+ .study-filters .brief-chapters button span {font-size:13px}
+ .study-filters #guide-mode>.grid {grid-template-columns:1fr}
+ .study-filters #guide-mode .icon-card {display:flex;flex-direction:row;gap:10px;min-height:72px}
+ .study-filters .order-hint {padding:8px 6px;margin-top:10px}
+ .study-filters #guide-mode .icon-card>span {font-size:14px}
 }
-@media (min-width:768px) and (max-width:1000px) {
- .study-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (min-width:768px) and (max-width:1050px) {
+ .study-home .study-filters {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(max-width:767px) {
  #app .glass-nav {padding:9px 11px; margin-bottom:12px; gap:6px}
@@ -141,7 +155,12 @@
  .study-dock>div:last-child {width:59%; gap:8px}
  .study-dock button {font-size:14px;padding:13px 8px;flex:1.3}
  .study-selection strong {display:block;font-size:14px}
- .study-selection p {font-size:11px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .study-selection p {font-size:11px;white-space:nowrap}
+ .study-selection p span {display:none}
+ .study-filters .chapter-select:not(.brief-chapters) {grid-template-columns:1fr}
+ .study-filters .chapter-select:not(.brief-chapters) button>span {font-size:12px}
+ .study-dial small {font-size:10px}
+ .study-dial strong {letter-spacing:-.04em}
  .study-home button {scroll-margin-top:85px;scroll-margin-bottom:100px}
  .study-filters input {scroll-margin-bottom:120px}
 }
@@ -152,4 +171,12 @@
  .study-dock {padding-left:10px;padding-right:10px}
  .study-tools>div {gap:6px}
  .study-selection strong {font-size:12px}
+ .study-meter p {font-size:12px}
+ .study-detail {padding:8px}
+ .study-overview {padding:12px; gap:8px}
+ .study-meter {gap:6px}
+}
+@media(max-width:345px) {
+ .study-tools>div:last-child {width:100%;justify-content:space-between}
+ .study-tools>div:first-child {width:100%;justify-content:space-between}
 }

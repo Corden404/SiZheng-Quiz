@@ -1240,7 +1240,8 @@
           </div>
         </div>
         <div class="study-figures">
-          <div><span>未做</span><b>{{ study.total.total - study.total.done }}</b></div>
+          <button @click="practiceChapter(null, 'new')" :disabled="study.total.total === study.total.done || isStartingQuiz"
+            title="只练还没做过的题"><span>未做</span><b>{{ study.total.total - study.total.done }}</b></button>
           <div><span>正确率</span><b>{{ study.total.accuracy === null ? '—' : study.total.accuracy + '%' }}</b></div>
           <button @click="practiceChapter(null, 'wrong')" :disabled="!study.total.wrong || isStartingQuiz"
             title="练习最近一次答错的题目"><span>待巩固</span><b>{{ study.total.wrong }}</b></button>
@@ -1257,7 +1258,7 @@
         <header>
           <div>
             <h2 id="chapters-heading">{{ currentSubject === 'mayuan' ? '马原' : '毛概' }} · 章节进度</h2>
-            <p>每题只计最近一次判分。背题、未自评和旧版作答不计入。</p>
+            <p>按每题最近一次判分统计。背题、未自评和旧版作答不计入。</p>
           </div>
           <button @click="chapterDialog.close()" aria-label="关闭章节进度">×</button>
         </header>
@@ -1306,10 +1307,10 @@
             </h3>
             <button @click="selectAllChapters"
               class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-700/60 text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700 transition font-medium">
-              全选/反选
+              {{ selectedChapters.length === config.chapters.length ? "清空选择" : "全部选择" }}
             </button>
           </div>
-          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5 chapter-select custom-scrollbar">
+          <div class="grid grid-cols-2 sm:grid-cols-1 gap-1.5 chapter-select custom-scrollbar" :class="{ 'brief-chapters': currentSubject === 'maogai' }">
             <button v-for="chap in config.chapters" :key="chap" @click="toggleSelection(selectedChapters, chap)"
               :aria-pressed="selectedChapters.includes(chap)" :title="chap"
               :class="selectedChapters.includes(chap)
@@ -1348,7 +1349,7 @@
                   ? 'bg-brand-500 text-white'
                   : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'"
                 class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-xl transition-colors">
-                <span>{{ getTypeIcon(t) }}</span>
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path :d="getTypeIcon(t)"/></svg>
               </div>
               <span class="text-[10px] sm:text-xs font-semibold text-center leading-tight"
                 :class="selectedTypes.includes(t) ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'">{{
@@ -1365,7 +1366,7 @@
           </h3>
           <div class="grid grid-cols-2 gap-2 sm:gap-2.5">
             <label
-              v-for="m in [{val:'sequence', label:'顺序练习', icon:'📋'}, {val:'random', label:'随机抽题', icon:'🔀'}]"
+              v-for="m in [{val:'sequence', label:'顺序练习', icon:'M9 5h12M9 12h12M9 19h12M3 5h1m-1 7h1m-1 7h1'}, {val:'random', label:'随机抽题', icon:'M3 5h2c7 0 7 14 14 14h2m-4-4 4 4-4 4M3 19h2q3 0 5-4m4-6q2-4 5-4h2m-4-4 4 4-4 4'}]"
               :key="m.val" class="cursor-pointer block m-0">
               <input type="radio" v-model="mode" :value="m.val" class="sr-only peer" />
               <div :class="mode === m.val
@@ -1377,7 +1378,7 @@
                     ? 'bg-brand-500 text-white'
                     : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'"
                   class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-xl transition-colors">
-                  <span>{{ m.icon }}</span>
+                  <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path :d="m.icon"/></svg>
                 </div>
                 <span class="text-[10px] sm:text-xs font-semibold text-center leading-tight"
                   :class="mode === m.val ? 'text-brand-700 dark:text-brand-300' : 'text-slate-500 dark:text-slate-400'">{{
@@ -1386,7 +1387,7 @@
             </label>
           </div>
 
-          <p class="order-hint">{{ mode === 'random' ? '按筛选条件随机抽取，单轮不重复。' : '按章节顺序练习，保留章内原始题序。' }}</p>
+          <p class="order-hint">{{ mode === 'random' ? '从所选范围随机抽题，本轮不重复。' : '按章节顺序练习，保留章内原始题序。' }}</p>
           <!-- 模式额外输入 -->
           <div v-if="mode === 'random'" class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">
             <span>抽取数量:</span>
@@ -1416,7 +1417,7 @@
                   ? 'bg-brand-500 text-white'
                   : 'bg-slate-100 dark:bg-slate-700/60 text-slate-400 dark:text-slate-500 group-hover:bg-slate-200 dark:group-hover:bg-slate-700'"
                 class="w-9 h-9 sm:w-11 sm:h-11 rounded-lg sm:rounded-xl flex items-center justify-center text-lg sm:text-xl transition-colors">
-                <span>{{ tag.icon }}</span>
+                <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path :d="tag.icon"/></svg>
               </div>
               <span class="text-[10px] sm:text-xs font-semibold text-center leading-tight"
                 :class="selectedQuestionTags.includes(tag.value)
@@ -1447,7 +1448,7 @@
       <div class="study-dock">
         <div class="study-selection">
           <strong aria-live="polite">{{ poolSize }}</strong>
-          <p>{{ selectedChapters.length }} 章节 · {{ selectedTypes.length }} 题型 · {{ modeLabels[mode] || mode }} · {{ selectedQuestionTagSummary }}</p>
+          <p>{{ selectedChapters.length }} 章 · {{ selectedTypes.length }} 种题型<span> · {{ modeLabels[mode] || mode }} · {{ selectedQuestionTagSummary }}</span></p>
         </div>
       <!-- CTA 按钮：分体式设计 (3:1) -->
       <div
@@ -1932,8 +1933,8 @@
         <!-- 正确率条 -->
         <div class="mb-8">
           <div class="flex justify-between text-sm text-gray-600 dark:text-gray-300 mb-1">
-            <span>正确率</span>
-            <span class="font-bold">{{ accuracy }}%</span>
+            <span>已答 {{ stats.correct + stats.wrong }} 题的正确率</span>
+            <span class="font-bold">{{ stats.correct + stats.wrong ? accuracy + '%' : '—' }}</span>
           </div>
           <div class="h-4 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
             <div class="h-full bg-green-500 dark:bg-green-400" :style="{ width: accuracy + '%' }"></div>
@@ -2718,12 +2719,12 @@
           const mode = ref("sequence");
           const selectedQuestionTags = ref(["all"]);
           const questionTagOptions = [
-            { value: "all", label: "所有题目", icon: "📚" },
-            { value: "mistake", label: "错题巩固", icon: "❌" },
-            { value: "global_mistake", label: "全网易错", icon: "🔥" },
-            { value: "star", label: "星标练习", icon: "⭐" },
-            { value: "key", label: "重点练习", icon: "📌" },
-            { value: "hard", label: "难记练习", icon: "🧠" },
+            { value: "all", label: "所有题目", icon: "M12 6q-5-4-10-2v15q5-2 10 2 5-4 10-2V4q-5-2-10 2v15" },
+            { value: "mistake", label: "错题巩固", icon: "M3 10a9 9 0 1 1 1 7M3 4v6h6m1 0 5 5m-5 0 5-5" },
+            { value: "global_mistake", label: "全网易错", icon: "M12 22c-5 0-8-3-8-8 0-3 2-6 4-8-1 3 1 5 2 5 2-2 3-5 2-9 6 4 8 9 8 12 0 5-3 8-8 8zM9 19c0-2 2-3 3-5 1 2 3 3 3 5" },
+            { value: "star", label: "星标练习", icon: "M12 2l3 6.5 7 .8-5.2 5 1.4 7-6.2-3.4-6.2 3.4 1.4-7-5.2-5 7-.8z" },
+            { value: "key", label: "重点练习", icon: "M14 2l8 8-2 2-2-1-5 5v3l-8-8h3l5-5-1-2zM9 15l-6 6" },
+            { value: "hard", label: "难记练习", icon: "M9 4a3 3 0 0 0-4 3q-4 3-1 7a4 4 0 0 0 3 6q4 3 5-1V5q-1-4-4-2M15 4a3 3 0 0 1 4 3q4 3 1 7a4 4 0 0 1-3 6q-4 3-5-1M5 7q3 0 3 3m11-3q-3 0-3 3m-4 6q-2-3-5-1m5 1q2-3 5-1" },
           ];
           const selectedQuestionTagSummary = computed(() =>
             QuestionTags.getQuestionTagSummary(selectedQuestionTags.value),
@@ -2762,15 +2763,16 @@
             random: "随机抽题",
           };
 
-          // Type icon mapping
-          const getTypeIcon = (type) => {
-            const iconMap = {
-              '单项选择题': '◉', '多项选择题': '▦',
-              '辨析题': '⚖', '简答题': '✍',
-              '材料分析题': '📊', '论述题': '📃'
-            };
-            return iconMap[type] || '❓';
+          const typeIcons = {
+            单项选择题: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0zM8 12l3 3 5-6",
+            多项选择题: "M3 6l2 2 4-5m3 3h9M3 13l2 2 4-5m3 3h9M4 20h3m5 0h9",
+            辨析题: "M12 3v17m-5 1h10M3 6h18M5 6l-4 9q4 4 8 0L5 6zm14 0-4 9q4 4 8 0l-4-9z",
+            简答题: "M4 16 17 3l4 4-13 13-5 1zM14 6l4 4M13 21h8",
+            材料分析题: "M4 3v17h17M9 15V9m5 6V4m5 11v-4",
+            论述题: "M5 2h10l4 4v16H5zM14 2v5h5M9 12h6m-6 4h6",
+            考研真题: "M2 9 12 4l10 5-10 5zM6 12v5q6 5 12 0v-5m4-3v7",
           };
+          const getTypeIcon = type => typeIcons[type] || typeIcons.考研真题;
 
           // 答题状态
           const userSelection = ref([]);
