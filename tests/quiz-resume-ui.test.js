@@ -50,7 +50,8 @@ test("the Vue subject picker renders a saved round and restores live quiz state 
   };
   const before = await guest(disk);
   const initial = await before.render();
-  assert.match(initial, /class="resume-button" disabled/);
+  assert.match(initial, /class="resume-button"[^>]*disabled/);
+  assert.doesNotMatch(initial, /resume-info|resume-time|放弃本轮|study-footer/);
   assert.equal(before.ui.canResume.value, false);
   assert.ok(initial.indexOf("开始刷题") < initial.indexOf("开始背题"));
   assert.ok(initial.indexOf("开始背题") < initial.indexOf("学习进度"));
@@ -67,16 +68,28 @@ test("the Vue subject picker renders a saved round and restores live quiz state 
   const home = await after.render();
   assert.match(home, /继续上次练习/);
   assert.equal(after.ui.canResume.value, true);
-  assert.doesNotMatch(home, /class="resume-button" disabled/);
-  const panel = home.slice(home.indexOf('<section class="practice-panel"'), home.lastIndexOf("</section>"));
-  for (const label of ["开始刷题","开始背题","学习进度","继续上次练习","第 2 / 2 题 · 已答 1","放弃本轮"]) {
-    assert.ok(panel.includes(label), label);
+  assert.doesNotMatch(home, /class="resume-button"[^>]*disabled/);
+  assert.doesNotMatch(home, /上次练习于|已答 1|放弃本轮|练习保存在本机/);
+  await after.ui.openResume();
+  assert.equal(after.ui.status.value, "setup");
+  assert.equal(after.ui.resumeDetails.value.question.id, "q2");
+  assert.equal(after.ui.resumeDetails.value.position, 2);
+  assert.equal(after.ui.resumeDetails.value.done, 1);
+  const preview = await after.render();
+  for (const label of ["上次练习于", "从第 <b>2</b> 题继续", "顺序刷题", "简答题", "放弃本轮", "继续练习"]) {
+    assert.ok(preview.includes(label), label);
   }
+  assert.doesNotMatch(preview, /local draft/);
+  after.ui.closeResume();
+  assert.equal(after.ui.resumeDetails.value, null);
+  assert.equal(after.ui.canResume.value, true);
   await after.ui.chooseSubject("mayuan");
   assert.match(await after.render(), /可续练/);
   assert.equal(after.ui.canResume.value, false);
   await after.ui.chooseSubject("maogai");
+  await after.ui.openResume();
   after.ui.resumeQuiz();
+  assert.equal(after.ui.resumeOpen.value, false);
   assert.equal(after.ui.currentIndex.value, 1);
   assert.equal(after.ui.userInputText.value, "local draft");
   assert.equal(after.ui.stats.value.wrong, 1);
@@ -161,5 +174,34 @@ test("progress opens on demand and the selected chapter drills only its own mist
   ui.practiceChapter("第二章", "wrong");
   assert.equal(ui.queue.value.length,1);
   assert.equal(ui.currentQuestion.value.id,"q2");
+  scope.stop();
+});
+
+test("resume preview follows refreshed records and keeps conflicts and stale banks out of practice", async () => {
+  const map = new Map();
+  const { ui, scope, render } = await guest({
+    getItem:k=>map.get(k)??null, setItem:(k,v)=>map.set(k,v), removeItem:k=>map.delete(k),
+  });
+  const snapshot = { ids:["q2","q1"], bank:"a".repeat(64), index:1, mode:"random", memorize:true, answers:{q2:["viewed"]} };
+  const view = ui.sessionView.value;
+  view.snapshot = snapshot;
+  view.updatedAt = new Date(2026,8,17,10,30).getTime();
+  await ui.openResume();
+  assert.match(await render(),/2026年9月17日 10:30/);
+  assert.equal(ui.resumeDetails.value.question.id,"q1");
+  view.snapshot.index = 0;
+  assert.equal(ui.resumeDetails.value.question.id,"q2");
+  assert.equal(ui.resumeDetails.value.countLabel,"已看");
+  view.conflict = {snapshot:null, updatedAt:view.updatedAt};
+  assert.equal(ui.resumeDetails.value,null);
+  assert.match(await render(),/采用云端记录/);
+  ui.resumeQuiz();
+  assert.equal(ui.status.value,"setup");
+  view.conflict = null;
+  view.snapshot.bank = "c".repeat(64);
+  assert.match(await render(),/题库不匹配/);
+  assert.equal(ui.canResume.value,false);
+  await ui.chooseSubject("mayuan");
+  assert.equal(ui.resumeOpen.value,false);
   scope.stop();
 });
