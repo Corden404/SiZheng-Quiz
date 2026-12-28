@@ -57,6 +57,8 @@ test("upload uses the validated data, includes current owner, and clears preview
   const csv = "题号,题型,题干,答案\nq1,判断,正确吗,正确";
   await library.select({ target: { files: [new File([csv], "题库.csv")] } });
   assert.equal(library.state.preview.count, 1);
+  assert.deepEqual(library.state.preview.types, ["判断题 1 题"]);
+  assert.equal(library.state.preview.chapters, 1);
   await library.upload();
   const { headers, body } = calls[0].opts;
   assert.equal(headers["x-quiz-owner"], "a");

@@ -1368,7 +1368,10 @@
         <div class="flex justify-between gap-2 items-center">
           <button class="bank-primary" :disabled="library.busy || library.list.length>=10" @click="$refs.bankFile.click()">＋ 导入题库</button>
           <input ref="bankFile" type="file" hidden multiple accept=".csv,.json,.zip,.jpg,.jpeg,.png,.webp,.svg" @change="banks.select">
-          <button class="font-bold text-sm text-brand-800 dark:text-brand-300" @click="banks.template">下载 CSV 模板 ↓</button>
+          <div class="flex flex-wrap justify-end gap-x-3 font-bold text-sm text-brand-800 dark:text-brand-300">
+            <button aria-label="下载 CSV 模板" @click="banks.template('csv')">CSV 模板 ↓</button>
+            <button aria-label="下载 JSON 模板" @click="banks.template('json')">JSON 模板 ↓</button>
+          </div>
         </div>
         <p class="mt-3 text-sm leading-6">每库最多 2,000 题、10 MB，全部题库合计 10 MB（含图片）。支持 CSV、JSON 和 ZIP。</p>
         <details class="mt-2 text-sm leading-6">
@@ -1377,7 +1380,8 @@
         </details>
         <section v-if="library.preview" class="pt-3">
           <label class="text-sm font-bold">题库名称<input maxlength="80" v-model="library.title" class="bank-input"></label>
-          <p class="text-sm my-2">{{ library.preview.count }} 题 · {{ library.preview.images }} 张图 · {{ banks.size(library.preview.size) }} · 剩余 {{ banks.size(10000000-bankUsed-library.preview.size) }}</p>
+          <p class="text-sm my-2">{{ library.preview.count }} 题 · {{ library.preview.chapters }} 个章节 · {{ library.preview.images }} 张图</p>
+          <p class="text-xs mb-2">新增 {{ library.preview.size.toLocaleString() }} 字节 · 剩余 {{ banks.size(10000000-bankUsed-library.preview.size) }}</p>
           <p class="text-xs mb-2">{{ library.preview.types.join(' / ') }}</p>
           <details v-for="(q,i) in library.preview.sample" :key="q.id" class="py-2 text-sm border-t border-brand-200 break-words">
             <summary class="cursor-pointer">{{ i+1 }}. {{ q.question_content || '图片题' }}</summary>

@@ -73,7 +73,7 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  function template() {
+  function template(format) {
     const row = [
       "q1",
       "第一章",
@@ -88,6 +88,14 @@
       "C",
       "一周有七天",
     ];
+    if (format === "json") {
+      const example = Object.fromEntries(row.map((value, i) => [F.header[i], value]));
+      download(
+        new Blob([JSON.stringify(F.normalize([example]), null, 2)], { type: "application/json" }),
+        "私人题库模板.json",
+      );
+      return;
+    }
     download(
       new Blob(["\ufeff", F.header.join(","), "\r\n", F.header.map((_, i) => row[i] || "").join(",")], {
         type: "text/csv;charset=utf-8",

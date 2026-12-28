@@ -235,12 +235,15 @@
   // A length-prefixed UTF-8 manifest followed by the referenced bytes. No base64 overhead.
   function pack(input, files) {
     const questions = normalize(input);
-    const paths = new Set(questions.flatMap((q) => Object.values(q.media).map((m) => m.path)));
-    const images = [];
-    for (const path of paths) {
-      const data = files.get(path);
-      check(data instanceof Uint8Array && data.length, "缺少附件 " + path);
-      images.push({ path, length: data.length, type: mime(path, data) });
+    const paths = new Set(), images = [];
+    for (const [i, q] of questions.entries()) {
+      for (const [slot, { path }] of Object.entries(q.media)) {
+        if (paths.has(path)) continue;
+        const data = files.get(path);
+        check(data instanceof Uint8Array && data.length, "第 " + (i + 1) + " 题" + slot + "图缺少附件 " + path);
+        images.push({ path, length: data.length, type: mime(path, data) });
+        paths.add(path);
+      }
     }
     check(files.size === images.length, "请移除未引用的附件");
     const json = encoder.encode(JSON.stringify({ v: 1, questions, images }));

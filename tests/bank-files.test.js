@@ -27,6 +27,7 @@ test("reject mixed ownership paths, active SVG, invalid answers and duplicate ID
     const svg = bytes('<svg xmlns="http://www.w3.org/2000/svg">' + markup + "</svg>");
     assert.throws(() => F.pack([{ ...q, 题干图: "media/x.svg" }], new Map([["media/x.svg", svg]])), /SVG/);
   }
+  assert.throws(() => F.pack([{ ...q, A图: "media/missing.png" }], new Map()), /第 1 题A图缺少附件/);
   assert.throws(() => F.validatePath("../media/b.png"));
   assert.throws(() => F.normalize([q, q]), /重复/);
   assert.throws(() => F.normalize([{ ...q, answer: "D" }]), /不匹配/);

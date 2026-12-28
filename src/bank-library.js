@@ -132,11 +132,14 @@
           /\.[^.]+$/,
           "",
         ).slice(0, 80);
+        const types = new Map();
+        for (const { type } of book.questions) types.set(type, (types.get(type) || 0) + 1);
         state.preview = {
           sample: preview.questions.slice(0, 3),
           size: book.data.length,
           count: book.questions.length,
-          types: [...new Set(book.questions.map((q) => q.type))],
+          types: Array.from(types, ([type, count]) => type + " " + count + " 题"),
+          chapters: new Set(book.questions.map((q) => q.chapter)).size,
           images: book.images.length,
         };
       });
@@ -199,7 +202,7 @@
       closePreview,
       refresh: () => run(refresh),
       size: (n) => (n / 1e6).toFixed(3) + " MB",
-      template: () => BankFiles.template(),
+      template: (format) => BankFiles.template(format),
     };
   }
   root.BankLibrary = { create };
