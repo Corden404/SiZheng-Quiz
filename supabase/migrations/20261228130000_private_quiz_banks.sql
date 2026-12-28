@@ -27,7 +27,8 @@ alter table private_security.lifecycle enable row level security;
 alter table private_security.banks enable row level security;
 alter table private_security.file_cleanup enable row level security;
 revoke all on private_security.lifecycle,private_security.banks,private_security.file_cleanup from public,anon,authenticated;
-insert into storage.buckets(id,name,public) values('quiz-private','quiz-private',false) on conflict do nothing;
+-- Fail on a name collision instead of silently adopting a possibly public bucket.
+insert into storage.buckets(id,name,public) values('quiz-private','quiz-private',false);
 
 -- Existing permissive policies for other application buckets cannot grant direct access.
 create policy quiz_files_server_only on storage.objects as restrictive for all to anon,authenticated

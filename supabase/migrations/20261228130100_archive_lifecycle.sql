@@ -10,7 +10,8 @@ create table private_security.archive_cleanup (
 );
 alter table private_security.archive_cleanup enable row level security;
 revoke all on private_security.archive_cleanup from public,anon,authenticated;
-insert into storage.buckets(id,name,public) values('quiz-backup','quiz-backup',false) on conflict do nothing;
+-- Fail on a name collision instead of silently adopting a possibly public bucket.
+insert into storage.buckets(id,name,public) values('quiz-backup','quiz-backup',false);
 
 create function private_security.retire_archive() returns trigger language plpgsql
 security definer set search_path='' as $$
