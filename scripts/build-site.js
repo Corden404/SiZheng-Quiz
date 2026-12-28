@@ -4,12 +4,18 @@ const { createHash } = require("node:crypto");
 const { execFileSync } = require("node:child_process");
 const { loadQuestionIds } = require("./generate-valid-question-sql.js");
 const { devDependencies } = require("../package.json");
+const { siteConfig } = require("./site-config.js");
 
 const read = path => fs.readFileSync(path, "utf8").replace(/\r\n/g, "\n");
 const write = (path, contents) => fs.writeFileSync("dist/" + path, contents);
 fs.mkdirSync("dist/vendor", { recursive: true });
 fs.mkdirSync("dist/src", { recursive: true });
-for (const path of ["config.js", "icon.png", "privacy.html", "reset-password.html", "src/reset-password.js"]) {
+const site = siteConfig(process.env, read("config.js"));
+write("config.js", site.script);
+write("reset-password.html", read("reset-password.html")
+  .replace("https://*.supabase.co", site.SUPABASE_URL)
+  .replace("/config.js", "/config.js?v=" + createHash("sha256").update(site.script).digest("hex").slice(0, 16)));
+for (const path of ["icon.png", "privacy.html", "src/reset-password.js"]) {
   fs.copyFileSync(path, "dist/" + path);
 }
 
@@ -60,8 +66,12 @@ write("manifest.js", "window.quizQuestionIds = " + JSON.stringify(loadQuestionId
 
 // No external stylesheet, config or helper can block rendering the loading and retry UI.
 const html = read("index.html")
+  .replace("<head>", () => '<head>\n  <meta http-equiv="Content-Security-Policy" content="connect-src \'self\' ' +
+    site.SUPABASE_URL + ' https://cdn.jsdelivr.net https://unpkg.com blob: data:">' +
+    (site.environment === "test" ? '\n  <meta name="robots" content="noindex,nofollow">' : ""))
+  .replace('<script src="./config.js"></script>', () => "<script>\n" + site.script + "\n</script>")
   .replace('<link rel="stylesheet" href="style.css">', () => "<style>" + read("style.css") + "</style>")
-  .replace(/<script src="((?:\.\/)?(?:src\/[\w-]+|node_modules\/fflate\/umd\/index|supabase\/functions\/_shared\/bank-format|config|dist\/manifest)\.js)(?:\?[^"]*)?"><\/script>/g,
+  .replace(/<script src="((?:\.\/)?(?:src\/[\w-]+|node_modules\/fflate\/umd\/index|supabase\/functions\/_shared\/bank-format|dist\/manifest)\.js)(?:\?[^"]*)?"><\/script>/g,
     (_, path) => "<script>\n" + read(path).replace(/<\/script/gi, "<\\/script") + "\n</script>");
 if (/<script src=|rel="stylesheet"/.test(html)) throw Error("Unexpected blocking dependency in homepage");
 const revisionId = createHash("sha256").update(html).digest("hex").slice(0, 24);

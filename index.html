@@ -940,6 +940,10 @@
       </div>
     </div>
 
+    <p v-cloak v-if="siteEnvironment !== 'production'" role="status"
+      class="mb-3 rounded-xl bg-amber-50 px-4 py-2 text-center text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
+      {{ siteEnvironment === 'test' ? '测试环境 · 账号和进度与正式站分开，请使用测试账号。' : '当前仅限访客练习，进度只保存在此浏览器。' }}
+    </p>
     <!-- ✨ 顶部导航栏 (Redesigned) -->
     <div v-cloak
       class="glass-nav sticky top-0 z-50 flex justify-between items-center mb-6 px-5 py-3.5 rounded-2xl shadow-sm border border-slate-200/60 dark:border-slate-700/40 transition-colors duration-300">
@@ -3002,7 +3006,9 @@
           const openAuthModal = async (mode, email = "") => {
             if (!supabaseClient) await accountReady;
             if (!supabaseClient) {
-              showToast("账号服务暂时无法连接，请检查网络后刷新重试。", "warning");
+              showToast(window.APP_CONFIG?.environment === "guest"
+                ? "此地址未启用账号服务，请使用访客模式练习。"
+                : "账号服务暂时无法连接，请检查网络后刷新重试。", "warning");
               return;
             }
             if (authLoading.value) return;
@@ -3079,9 +3085,10 @@
                 const { data, error } = await supabaseClient.auth.signUp({
                   email: authForm.value.email,
                   password: authForm.value.password,
+                  options: { emailRedirectTo: window.location.origin + "/" },
                 });
                 if (error) throw error;
-                alert("注册成功！系统已自动为您登录。");
+                alert(data.session ? "注册成功！系统已自动为您登录。" : "请查看注册邮箱，完成验证后再登录。");
               }
               showAuth.value = false;
               authForm.value.password = "";
@@ -5268,6 +5275,7 @@
             currentAnnouncement,
 
             // 暴露认证相关的变量和方法给模板
+            siteEnvironment: window.APP_CONFIG?.environment || "guest",
             currentUser,
             retryStorage, copyNote,
             userProgress, storageWarning, syncState, syncLabels, noteConflicts, resolveNote, restoreCloudProgress,
