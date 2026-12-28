@@ -136,6 +136,17 @@
     }
 
     return {
+      forgetBank(bank) {
+        const removed = id => id.startsWith(bank + ":");
+        queue = queue.filter(item => {
+          if (!removed(item.id)) return true;
+          storage.removeItem(key(item));
+          return false;
+        });
+        for (let i=seed.length-1;i>=0;i--) if (removed(seed[i].id)) seed.splice(i,1);
+        for (const id of Object.keys(conflicts)) if (removed(id)) delete conflicts[id];
+        emit(queue.length ? "pending" : "synced");
+      },
       record(change) {
         if (closed) return;
         append(change);

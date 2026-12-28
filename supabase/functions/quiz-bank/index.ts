@@ -8,7 +8,7 @@ const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
 const store = admin.storage.from("quiz-private");
 const headers = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type",
+  "Access-Control-Allow-Headers": "authorization, apikey, x-client-info, content-type, x-quiz-owner",
   "Cache-Control": "private, no-store",
 };
 const reply = (status: number, message: string) => Response.json({message}, {status,headers});
@@ -23,6 +23,7 @@ Deno.serve(async request => {
   const {data:{user},error} = await admin.auth.getUser(jwt);
   if (error || !user) return reply(401,"登录已失效");
   const owner=user.id;
+  if (request.headers.get("x-quiz-owner")!==owner) return reply(409,"登录账号已变更");
   const manage = async (action:string, id:string, meta:Record<string,unknown>={})=>{
     const {data,error}=await admin.rpc("manage_private_bank",{
       p_owner:owner,p_action:action,p_id:id,p_meta:meta,

@@ -2653,10 +2653,16 @@
               restoreCloudProgress();
               refreshStudy();
             },
-            leave() {
-              const id=currentSubject.value;
+            discard(id) {
               slots[id]?.close();
               delete slots[id];
+              delete sessionViews.value[id];
+              progressSync?.forgetBank(id);
+              studyLog?.forgetBank(id);
+              mergeProgressToQuestions();
+              writeProgress(localStorage,currentUser.value.id,userProgress.value);
+            },
+            leave() {
               loadSubjectData(window.QUESTIONS_DATA?.length ? "maogai" : "mayuan");
               restoreCloudProgress();
               refreshStudy();
@@ -2672,6 +2678,7 @@
             if(library.zoom) imageDialog.value.showModal();
           };
           let prepareController;
+          let lastCheck=0, removeReturnCheck;
           const stopAccount=()=>{
             prepareController?.abort();
             prepareController=null;
@@ -2702,6 +2709,7 @@
                 const state=await banks.account(session.user.id,request.signal);
                 if(controller.signal.aborted) return;
                 if(state==="active") {
+                  lastCheck=Date.now();
                   library.loading="";
                   return applyAuthSession(session);
                 }
@@ -2933,7 +2941,26 @@
             const client = await accountReady;
             if (!client) return;
 
-            window.addEventListener("online", restoreCloudProgress);
+            const checkReturn=async()=>{
+              if (!currentUser.value || document.hidden || isAuthTransitioning.value) return;
+              const owner=currentUser.value.id;
+              // A tab may resume with its old auth session long after the 90-day cutoff.
+              // The database refuses stale writes while a return is pending.
+              if (Date.now()-lastCheck>86400000) {
+                const {data,error}=await client.rpc("prepare_account");
+                if (error || owner!==currentUser.value?.id || data?.owner!==owner) return;
+                if(data.state==="restoring") return openAccount({user:currentUser.value});
+              }
+              if(status.value==="setup") await banks.refresh();
+              lastCheck=Date.now();
+              await restoreCloudProgress();
+            };
+            window.addEventListener("online",checkReturn);
+            document.addEventListener("visibilitychange",checkReturn);
+            removeReturnCheck=()=>{
+              window.removeEventListener("online",checkReturn);
+              document.removeEventListener("visibilitychange",checkReturn);
+            };
             // A delayed initial session must never interrupt an active guest quiz.
             let pendingSession = null;
             watch(status, (value) => {
@@ -3374,7 +3401,7 @@
           };
 
           const flushSync = () => progressSync?.flush();
-          const onVisibility = () => document.hidden ? flushSync() : restoreCloudProgress();
+          const onVisibility = () => { if (document.hidden) flushSync(); };
           onMounted(() => {
             document.addEventListener("visibilitychange", onVisibility);
             window.addEventListener("pagehide", flushSync);
@@ -3389,7 +3416,7 @@
             replaceQuizHistory("setup", 0);
             window.addEventListener("popstate", handleQuizHistoryPop);
           });
-          onUnmounted(() => window.removeEventListener("online", restoreCloudProgress));
+          onUnmounted(() => removeReturnCheck?.());
           onUnmounted(() => window.removeEventListener("popstate", handleQuizHistoryPop));
           onUnmounted(() => clearQuestionCardAnimationTimer());
 
@@ -4102,9 +4129,7 @@
 
               if (!isMemorizeMode.value) {
                 // 触发全网易错题上报 (仅当存在有效的题目ID且不是背题模式时)
-                if (qid) {
-                  if (!privateBank.value) reportToGlobalStats(qid, isCorrect.value);
-                }
+                if (qid && !privateBank.value) reportToGlobalStats(qid, isCorrect.value);
 
                 studyLog.mark(qid, isCorrect.value);
                 if (isCorrect.value) {
@@ -4894,7 +4919,7 @@
           });
 
           const sessionViews = ref({});
-          const sessionView = computed(() => sessionViews.value[currentSubject.value]);
+          const sessionView = computed(() => sessionViews.value[currentSubject.value] || {});
           const sessionBank = () => privateBank.value ? library.selected.hash : window.quizAssets[currentSubject.value].hash;
           const sessionExpired = computed(() => sessionView.value.invalid ||
             (sessionView.value.snapshot && sessionView.value.snapshot.bank !== sessionBank()));

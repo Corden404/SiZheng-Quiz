@@ -134,6 +134,13 @@
     }
     emit();
     return {
+      forgetBank(bank) {
+        for (const id of Object.keys(records)) if (id.startsWith(bank + ":")) {
+          pending.delete(id);
+          delete records[id];
+        }
+        persist();
+      },
       mark(id, correct) {
         if (closed || !ids.has(id) || typeof correct !== "boolean") return;
         records[id] = [Math.max(Date.now(), (records[id]?.[0] || 0) + 1), correct];

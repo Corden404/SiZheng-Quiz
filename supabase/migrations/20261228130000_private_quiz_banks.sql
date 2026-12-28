@@ -66,7 +66,7 @@ returns jsonb language plpgsql security definer set search_path='' as $$
 declare caller uuid:=private_security.require_current_user(); s text;
 begin
   s:=private_security.enter_account(caller,true);
-  return jsonb_build_object('state',s,'banks',coalesce((
+  return jsonb_build_object('owner',caller,'state',s,'banks',coalesce((
     select jsonb_agg(jsonb_build_object('id',id,'title',title,'bytes',bytes,'count',count,'hash',hash)
                      order by created_at,id)
     from private_security.banks where user_id=caller and ready and s='active'
