@@ -8,6 +8,7 @@
   const reminderKey = owner => "quiz_hide_replace_v1:" + (owner || "guest");
   const clear = (storage, owner) => {
     subjects.forEach(subject => storage.removeItem(key(owner, subject)));
+    for (const k of storage.keys?.() || []) if (k.startsWith(key(owner,"b"))) storage.removeItem(k);
     storage.removeItem(reminderKey(owner));
   };
   const uuid = /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -54,12 +55,15 @@
   function normalize(s, subject, knownIds) {
     if (!object(s) || s.v !== 1 || !uuid.test(s.id) || typeof s.bank !== "string" ||
         !/^[a-zA-Z0-9+/]{64}$/.test(s.bank) || !["sequence","random"].includes(s.mode) ||
-        typeof s.memorize !== "boolean" || !Array.isArray(s.ids) || !s.ids.length || s.ids.length > 1000 ||
+        typeof s.memorize !== "boolean" || !Array.isArray(s.ids) || !s.ids.length || s.ids.length > 2000 ||
         new Set(s.ids).size !== s.ids.length || !Number.isInteger(s.index) || s.index < 0 ||
         s.index >= s.ids.length || !object(s.answers)) return null;
     const answers = {};
     for (const id of s.ids) {
-      if (!knownIds.has(id) || id.startsWith("mayuan-") !== (subject === "mayuan")) return null;
+      if (!knownIds.has(id)) return null;
+      if (subjects.includes(subject)) {
+        if (/^b[0-9a-f]{32}:/.test(id) || id.startsWith("mayuan-") !== (subject === "mayuan")) return null;
+      } else if (!/^b[0-9a-f]{32}$/.test(subject) || !id.startsWith(subject+":")) return null;
       if (!Object.hasOwn(s.answers, id)) continue;
       const a = s.answers[id];
       if (!Array.isArray(a) || !validOptions(a.slice(1)) ||

@@ -767,6 +767,12 @@
     .plaza-actions button[aria-label][aria-pressed=true] { color: #e11d48; }
     .plaza-pages { justify-content: space-between; }
     .plaza-pages button, .plaza > p button { color: var(--pine); background: var(--tint); padding: 0 14px; }
+    .bank-dialog { width:min(94vw,36rem);max-height:90dvh;margin:auto;overflow:auto; }
+    .bank-dialog::backdrop,dialog[aria-label="查看大图"]::backdrop { background:rgb(15 23 42 / .56);backdrop-filter:blur(4px); }
+    .bank-primary { background:#087453;color:white;border-radius:.75rem;padding:.6rem 1rem;font-size:.875rem;font-weight:700; }
+    .bank-primary:disabled {opacity:.55}
+    .bank-input {background:transparent;border-radius:.625rem;border:1px solid #94a3b8;min-width:0;width:100%;padding:.55rem .7rem;margin:.25rem 0}
+    .quiz-media {display:block;max-height:18rem;max-width:100%;object-fit:contain;cursor:zoom-in;background:white;border-radius:.75rem;margin-top:.65rem}
   </style>
 </head>
 
@@ -1338,6 +1344,86 @@
       </div>
     </div>
 
+    <div v-cloak v-if="library.loading" role="status" class="fixed inset-0 z-[300] grid place-items-center bg-slate-950/50 backdrop-blur-sm p-5">
+      <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-surface-800 p-7 text-center shadow-xl">
+        <div class="mx-auto mb-5 h-8 w-8 animate-spin rounded-full border-4 border-brand-200 border-t-brand-700"></div>
+        <p class="leading-7">{{ library.loading }}</p>
+        <button class="mt-5 text-sm underline" @click="useGuest">先用访客模式练习</button>
+      </div>
+    </div>
+
+    <dialog ref="bankDialog" aria-labelledby="bank-title" class="bank-dialog rounded-3xl bg-white dark:bg-surface-800 text-slate-800 dark:text-slate-100 p-5 sm:p-7"
+      @close="!library.busy && banks.closePreview()" @cancel="library.busy && $event.preventDefault()" @keydown.stop>
+      <header class="flex items-center justify-between gap-3">
+        <div><h2 id="bank-title" class="font-bold text-xl">我的题库</h2>
+          <p class="text-sm text-slate-500 dark:text-slate-300 mt-1">仅自己可见 · 随账号同步</p></div>
+        <button class="rounded-full bg-slate-100 dark:bg-slate-700 h-9 w-9 text-xl" aria-label="关闭我的题库"
+          :disabled="library.busy" @click="bankDialog.close()">×</button>
+      </header>
+      <div class="flex justify-between text-sm mt-6 mb-2 font-medium">
+        <span>{{ library.list.length }} / 10 个题库</span><span>{{ banks.size(bankUsed) }} / 10 MB</span>
+      </div>
+      <div class="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-600"><div class="bg-brand-500 h-full" :style="{width: bankUsed/100000+'%'}"></div></div>
+      <div class="rounded-2xl p-4 bg-brand-50 dark:bg-surface-900 mt-5">
+        <div class="flex justify-between gap-2 items-center">
+          <button class="bank-primary" :disabled="library.busy || library.list.length>=10" @click="$refs.bankFile.click()">＋ 导入题库</button>
+          <input ref="bankFile" type="file" hidden multiple accept=".csv,.json,.zip,.jpg,.jpeg,.png,.webp,.svg" @change="banks.select">
+          <button class="font-bold text-sm text-brand-800 dark:text-brand-300" @click="banks.template">下载 CSV 模板 ↓</button>
+        </div>
+        <p class="mt-3 text-sm leading-6">每库最多 2,000 题、10 MB，全部题库合计 10 MB（含图片）。支持 CSV、JSON 和 ZIP。</p>
+        <details class="mt-2 text-sm leading-6">
+          <summary class="cursor-pointer font-bold">如何添加图片？</summary>
+          在模板的题干图、选项图或解析图列填写 media/文件名，例如 media/图1.svg。将题表与 media 文件夹一起压成 ZIP，或同时选择题表和图片。支持 PNG、JPEG、WebP 和静态 SVG。
+        </details>
+        <section v-if="library.preview" class="pt-3">
+          <label class="text-sm font-bold">题库名称<input maxlength="80" v-model="library.title" class="bank-input"></label>
+          <p class="text-sm my-2">{{ library.preview.count }} 题 · {{ library.preview.images }} 张图 · {{ banks.size(library.preview.size) }} · 剩余 {{ banks.size(10000000-bankUsed-library.preview.size) }}</p>
+          <p class="text-xs mb-2">{{ library.preview.types.join(' / ') }}</p>
+          <details v-for="(q,i) in library.preview.sample" :key="q.id" class="py-2 text-sm border-t border-brand-200 break-words">
+            <summary class="cursor-pointer">{{ i+1 }}. {{ q.question_content || '图片题' }}</summary>
+            <p v-for="(v,k) in q.options" :key="k">{{ k }}. {{ v }}</p>
+            <p>答案：{{ q.answer }} {{ q.explanation }}</p>
+            <figure v-for="(image,k) in q.images" :key="k">{{ k }}图<img class="max-h-32" :alt="image.alt" :src="image.src"></figure>
+          </details>
+          <div class="flex items-center gap-4 mt-3">
+            <button class="bank-primary" :disabled="!library.title.trim() || library.busy" @click="banks.upload">确认导入</button>
+            <button :disabled="library.busy" @click="banks.closePreview">取消</button>
+          </div>
+        </section>
+      </div>
+      <p v-if="library.busy" role="status" class="text-sm mt-4">正在处理，请稍候…</p>
+      <p v-if="library.error" role="alert" class="text-sm mt-4 text-rose-600 dark:text-rose-300">{{ library.error }}</p>
+      <p v-if="!library.busy && !library.list.length && !library.preview" class="text-center text-sm my-7 text-slate-500 dark:text-slate-300">导入第一份题库，开始自己的练习。</p>
+      <article v-for="b in library.list" :key="b.id" class="mt-5 border-t pt-4 border-slate-200 dark:border-slate-600">
+        <div class="flex items-center justify-between gap-3">
+          <div class="min-w-0"><h3 class="font-bold break-words">{{ b.title }}</h3>
+            <p class="text-xs mt-1 text-slate-500 dark:text-slate-300">{{ b.count }} 题 · {{ banks.size(b.bytes) }}</p></div>
+          <button class="bank-primary flex-none" :disabled="library.busy" @click="banks.manage('read', b)">选择题库</button>
+        </div>
+        <form v-if="library.editing===b.id" class="mt-3 flex gap-3 items-center text-sm" @submit.prevent="banks.manage('rename',b)">
+          <input aria-label="新题库名称" required maxlength="80" class="bank-input" v-model="library.rename">
+          <button class="flex-none font-bold" :disabled="!library.rename.trim() || library.busy">保存</button>
+          <button class="flex-none" type="button" @click="library.editing=null">取消</button>
+        </form>
+        <div v-else-if="library.removing===b.id" class="mt-3 text-sm">
+          <p>删除会同时清除该题库的图片、练习进度和私人笔记。建议先导出题库并另存笔记。</p>
+          <button class="mr-5 mt-3 text-rose-600 dark:text-rose-300 font-bold" :disabled="library.busy" @click="banks.manage('delete',b)">确认删除</button>
+          <button @click="library.removing=null">取消</button>
+        </div>
+        <div v-else class="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm mt-3">
+          <button :disabled="library.busy" @click="library.rename=b.title; library.editing=b.id">重命名</button>
+          <button :disabled="library.busy" @click="banks.manage('export',b)">导出题库</button>
+          <button disabled aria-label="分享，正在开发" class="text-slate-500 dark:text-slate-400">分享 <span class="text-xs rounded bg-slate-100 dark:bg-slate-700 px-1.5 py-0.5">正在开发</span></button>
+          <button class="ml-auto text-rose-600 dark:text-rose-300" :disabled="library.busy" @click="library.removing=b.id">删除</button>
+        </div>
+      </article>
+    </dialog>
+    <dialog ref="imageDialog" class="bg-transparent m-auto" aria-label="查看大图" @click="imageDialog.close()" @close="library.zoom=null" @keydown.stop>
+      <button v-if="library.zoom" aria-label="关闭大图" class="block p-2 rounded-xl bg-white">
+        <img :src="library.zoom.src" :alt="library.zoom.alt" class="max-h-[85dvh] max-w-[88vw] object-contain">
+      </button>
+    </dialog>
+
     <!-- 1. 设置页面 (Setup Page - Redesigned) -->
     <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning" class="study-home">
       <!-- 科目切换 Tab -->
@@ -1357,7 +1443,14 @@
             <span v-if="bankState.mayuan === 'ready' && sessionViews.mayuan?.snapshot && currentSubject !== 'mayuan'"
               aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
+          <button :aria-pressed="privateBank" @click="currentUser ? banks.show() : openAuthModal('login')"
+            :class="privateBank ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-700 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 font-medium'"
+            class="px-4 sm:px-6 py-2.5 rounded-xl text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">我的题库</button>
         </div>
+      </div>
+      <div v-if="privateBank" class="flex items-center justify-between gap-3 mb-4 px-4 py-3 rounded-xl bg-brand-50 dark:bg-surface-800">
+        <strong class="break-all text-brand-800 dark:text-brand-300">{{ subjectTitle }}</strong>
+        <button @click="banks.show" class="text-sm flex-none font-bold">切换题库 ›</button>
       </div>
 
       <!-- 四栏并列布局 -->
@@ -1579,7 +1672,7 @@
               <section class="resume-card" aria-label="续练位置" aria-live="polite">
                 <div class="resume-card-head">
                   <div>
-                    <strong>{{ currentSubject === 'maogai' ? '毛概' : '马原' }} · {{ resumeDetails.mode }}</strong>
+                    <strong>{{ subjectTitle }} · {{ resumeDetails.mode }}</strong>
                     <h3>从第 <b>{{ resumeDetails.position }}</b> 题继续</h3>
                   </div>
                   <svg aria-hidden="true" width="106" height="82" viewBox="0 0 116 90" fill="none">
@@ -1639,7 +1732,7 @@
         <div v-if="progressOpen" class="analysis-body">
           <header>
             <h2 id="chapters-heading">学习进度</h2>
-            <span>{{ currentSubject === 'mayuan' ? '马原' : '毛概' }}</span>
+            <span>{{ subjectTitle }}</span>
             <button @click="chapterDialog.close()" aria-label="关闭学习进度" autofocus>
               <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M6 18 18 6"/></svg>
             </button>
@@ -1759,7 +1852,7 @@
           </span>
           <div>
             <h2 id="replace-title">开始新练习？</h2>
-            <p id="replace-position">{{ currentSubject === 'maogai' ? '毛概' : '马原' }} ·
+            <p id="replace-position">{{ subjectTitle }} ·
               <template v-if="pendingRound.position">上次练到第 {{ pendingRound.position }} / {{ pendingRound.total }} 题</template>
               <template v-else>有一轮未完成的练习</template>
             </p>
@@ -1960,6 +2053,9 @@
         <!-- 题目内容 -->
         <div class="text-lg sm:text-xl font-medium mb-6 whitespace-pre-wrap leading-relaxed dark:text-slate-100">
           {{ currentQuestion.question_content }}
+          <button v-if="currentQuestion.images?.题干" class="block" data-swipe-ignore @click="zoomImage(currentQuestion.images.题干)">
+            <img class="quiz-media" v-bind="currentQuestion.images.题干">
+          </button>
         </div>
 
         <!-- 交互区域 -->
@@ -1982,6 +2078,7 @@
                 <div class="flex-1 leading-snug break-words pr-8 pt-1 font-medium font-sans">
                   <template v-if="currentQuestion.options && currentQuestion.options[opt]">
                     {{ currentQuestion.options[opt] }}
+                    <img v-if="currentQuestion.images?.[opt]" class="quiz-media" v-bind="currentQuestion.images[opt]" @click.stop="zoomImage(currentQuestion.images[opt])">
                   </template>
                   <template v-else>
                     <div class="w-full text-center">选项 {{ opt }}</div>
@@ -2033,6 +2130,10 @@
                 currentQuestion.answer }}</span>
               <span v-else class="text-sm ml-1 text-slate-500 italic">该题原书暂无标准答案</span>
             </div>
+            <p v-if="currentQuestion.explanation" class="mt-3 whitespace-pre-wrap">{{ currentQuestion.explanation }}</p>
+            <button v-if="currentQuestion.images?.解析" data-swipe-ignore class="block" @click="zoomImage(currentQuestion.images.解析)">
+              <img class="quiz-media" v-bind="currentQuestion.images.解析">
+            </button>
           </div>
         </div>
 
@@ -2041,7 +2142,7 @@
           <button @click="toggleNoteArea" :aria-expanded="showNote"
             class="cursor-pointer text-indigo-500 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 text-sm flex items-center gap-1 select-none font-bold">
             <span class="transition-transform duration-200" :class="showNote ? 'rotate-90' : ''">▶</span>
-            <span>📝 笔记与解题广场</span>
+            <span>📝 {{ privateBank ? '私人笔记' : '笔记与解题广场' }}</span>
           </button>
 
           <div v-if="showNote" data-swipe-ignore class="mt-4 fade-enter-active">
@@ -2052,7 +2153,7 @@
                 class="pb-2 px-4 text-sm transition">
                 我的笔记
               </button>
-              <button @click="noteTab = 'public'"
+              <button v-if="!privateBank" @click="noteTab = 'public'"
                 :class="noteTab === 'public' ? 'border-b-2 border-emerald-500 text-emerald-600 dark:text-emerald-400 font-bold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300'"
                 class="pb-2 px-4 text-sm transition flex items-center gap-1">
                 解题广场
@@ -2074,22 +2175,22 @@
               </div>
               <div
                 class="flex justify-between items-center mt-2 border-t border-amber-200/50 dark:border-amber-700/30 pt-2">
-                <button v-if="currentUser" @click="publishNote" :disabled="publicNoteBusy"
+                <button v-if="currentUser && !privateBank" @click="publishNote" :disabled="publicNoteBusy"
                   class="text-xs font-bold text-indigo-700 dark:text-indigo-300 py-2 disabled:opacity-50">
                   {{ publicNoteBusy ? '处理中…' : '发布到解题广场' }}
                 </button>
-                <span v-else class="text-xs text-slate-500 dark:text-slate-400">登录后可公开分享</span>
+                <span v-else-if="!privateBank" class="text-xs text-slate-500 dark:text-slate-400">登录后可公开分享</span>
                 <button @click="saveNote"
                   class="bg-amber-600 hover:bg-amber-700 text-white text-xs px-3 py-2 rounded-lg transition shadow font-bold">
                   保存私人笔记
                 </button>
               </div>
               <button v-if="storageWarning && noteContent" @click="copyNote" class="mt-2 py-1 text-xs font-bold underline">复制笔记内容</button>
-              <p class="text-xs mt-2 text-slate-600 dark:text-slate-300">私人保存不会更新或撤回公开版。可在解题广场撤回自己的笔记。</p>
+              <p v-if="!privateBank" class="text-xs mt-2 text-slate-600 dark:text-slate-300">私人保存不会更新或撤回公开版。可在解题广场撤回自己的笔记。</p>
             </div>
 
             <!-- 解题广场区 -->
-            <template v-if="noteTab === 'public'">
+            <template v-if="noteTab === 'public' && !privateBank">
               <div v-if="!currentUser" class="text-center py-6 text-sm text-slate-500">
                 登录后可以查看、收藏同学们的解析。
                 <button @click="openAuthModal('login')" class="font-bold text-emerald-600">点击登录</button>
@@ -2216,6 +2317,10 @@
 
   <script src="./config.js"></script>
   <script src="./src/answer-sheet.js"></script>
+  <script src="./node_modules/fflate/umd/index.js"></script>
+  <script src="./supabase/functions/_shared/bank-format.js"></script>
+  <script src="./src/bank-files.js"></script>
+  <script src="./src/bank-library.js"></script>
   <script src="./src/quiz-session.js"></script>
   <script src="./src/study-records.js"></script>
   <script src="./src/swipe-navigation.js"></script>
@@ -2538,6 +2643,79 @@
           onUnmounted(() => clearInterval(recoveryTimer));
 
           const currentSubject = ref("maogai");
+          const banks = BankLibrary.create({
+            Vue, client:()=>supabaseClient, owner:()=>currentUser.value?.id, ids:knownQuestionIds,
+            storage:localStorage, toast:(...args)=>showToast(...args),
+            open(b,questions) {
+              connectSlot(currentUser.value.id,b.id);
+              loadSubjectData(b.id,questions);
+              refreshSession();
+              restoreCloudProgress();
+              refreshStudy();
+            },
+            leave() {
+              const id=currentSubject.value;
+              slots[id]?.close();
+              delete slots[id];
+              loadSubjectData(window.QUESTIONS_DATA?.length ? "maogai" : "mayuan");
+              restoreCloudProgress();
+              refreshStudy();
+            },
+          });
+          const {state:library,dialog:bankDialog,used:bankUsed}=banks;
+          const privateBank=computed(()=>library.selected?.id===currentSubject.value);
+          const subjectTitle=computed(()=>privateBank.value ? library.selected.title : currentSubject.value==="mayuan" ? "马原" : "毛概");
+          const imageDialog=ref(null);
+          const zoomImage=async image=>{
+            library.zoom=image;
+            await nextTick();
+            if(library.zoom) imageDialog.value.showModal();
+          };
+          let prepareController;
+          const stopAccount=()=>{
+            prepareController?.abort();
+            prepareController=null;
+            if(library.selected) loadSubjectData(window.QUESTIONS_DATA?.length ? "maogai" : "mayuan");
+            imageDialog.value?.close();
+            banks.reset();
+          };
+          onUnmounted(stopAccount);
+          const useGuest=async()=>{
+            stopAccount();
+            await applyAuthSession(null);
+            await supabaseClient?.auth.signOut({scope:"local"}).catch(()=>{});
+          };
+          // Prepare before setting currentUser: its synchronous watchers immediately start three sync flows.
+          const openAccount=async session=>{
+            stopAccount();
+            if(!session?.user) return applyAuthSession(null);
+            if(currentUser.value) await applyAuthSession(null);
+            const controller=prepareController=new AbortController();
+            isAuthTransitioning.value=true;
+            let retries=0;
+            while(!controller.signal.aborted) {
+              const request=new AbortController();
+              const cancel=()=>request.abort();
+              controller.signal.addEventListener("abort",cancel,{once:true});
+              const timer=setTimeout(cancel,12000);
+              try {
+                const state=await banks.account(session.user.id,request.signal);
+                if(controller.signal.aborted) return;
+                if(state==="active") {
+                  library.loading="";
+                  return applyAuthSession(session);
+                }
+                library.loading="你已超过3个月未登录，加载个人数据时间可能较久，请稍候";
+              } catch {
+                if(controller.signal.aborted) return;
+                library.loading="个人数据暂时无法加载，正在重试。";
+              } finally {
+                clearTimeout(timer);
+                controller.signal.removeEventListener("abort",cancel);
+              }
+              await new Promise(resolve=>setTimeout(resolve,Math.min(12000,1500*2**retries++)));
+            }
+          };
           const bankState = ref({ maogai: "loading", mayuan: "loading" });
           for (const [subject, request] of Object.entries(QuizBoot.banks)) {
             request.then(ok => { bankState.value[subject] = ok ? "ready" : "failed"; });
@@ -2554,12 +2732,13 @@
               if (request !== quizRequest || status.value !== "setup") return;
               if (!ok) return showToast("该题库仍不可用，请稍后重试", "warning");
             }
+            banks.release();
             loadSubjectData(subject);
           };
 
-          const loadSubjectData = (subjectId) => {
+          const loadSubjectData = (subjectId, supplied) => {
             currentSubject.value = subjectId;
-            let data = [];
+            let data = supplied;
             if (subjectId === "maogai") {
               data = window.QUESTIONS_DATA;
             } else if (subjectId === "mayuan") {
@@ -2761,16 +2940,15 @@
               if (value === "setup" && pendingSession) {
                 const session = pendingSession;
                 pendingSession = null;
-                applyAuthSession(session);
+                openAccount(session);
               }
             });
             let sessionChange;
             client.auth.onAuthStateChange((_event, session) => {
               clearTimeout(sessionChange);
-              isAuthTransitioning.value = false;
               const nextUser = session?.user || null;
               pendingSession = null;
-              if ((nextUser?.id || null) === (currentUser.value?.id || null)) {
+              if ((nextUser?.id || null) === (currentUser.value?.id || null) && !library.loading && !isAuthTransitioning.value) {
                 currentUser.value = nextUser;
                 return;
               }
@@ -2779,7 +2957,7 @@
                 return;
               }
               isAuthTransitioning.value = true;
-              sessionChange = setTimeout(() => applyAuthSession(session), 0);
+              sessionChange = setTimeout(() => openAccount(session), 0);
             });
           });
 
@@ -2893,6 +3071,7 @@
 
           const logout = async () => {
             if (supabaseClient) {
+              stopAccount();
               await supabaseClient.auth.signOut({ scope: "local" });
               await applyAuthSession(null);
             }
@@ -2923,7 +3102,8 @@
               QuizSession.clear(localStorage, deletedUserId);
               studyLog.close();
               StudyRecords.clear(localStorage, deletedUserId);
-              alert("账号已成功注销并清除所有数据。");
+              stopAccount();
+              alert("账号已注销，私人文件和归档清理已安排。");
               showAccountModal.value = false;
               cancelDelete();
               await supabaseClient.auth.signOut({ scope: "local" }).catch(() => {});
@@ -3923,7 +4103,7 @@
               if (!isMemorizeMode.value) {
                 // 触发全网易错题上报 (仅当存在有效的题目ID且不是背题模式时)
                 if (qid) {
-                  reportToGlobalStats(qid, isCorrect.value);
+                  if (!privateBank.value) reportToGlobalStats(qid, isCorrect.value);
                 }
 
                 studyLog.mark(qid, isCorrect.value);
@@ -4247,7 +4427,7 @@
           const exportQuestionCount = computed(() => selectedExportQuestions.value.length);
 
           const exportSummaryText = computed(() => {
-            const subjectName = window.MistakeExporter?.subjectNameFromId(currentSubject.value) || (currentSubject.value === "maogai" ? "毛概" : "马原");
+            const subjectName = subjectTitle.value;
             return `${subjectName} · ${selectedChapters.value.length}章节 · ${selectedTypes.value.length}题型 · ${exportConditionText.value} · 共 ${exportQuestionCount.value} 题`;
           });
 
@@ -4285,7 +4465,7 @@
             }
 
             const generatedAt = new Date();
-            const subjectName = exporter.subjectNameFromId(currentSubject.value);
+            const subjectName = subjectTitle.value;
             const includeAnswer = exportContentLevel.value !== "question";
             const includeNote = exportContentLevel.value === "full";
             const meta = {
@@ -4649,7 +4829,8 @@
             const prefs = StudyRecords.filters(localStorage, currentUser.value?.id, currentSubject.value, config.value);
             selectedChapters.value = prefs.chapters;
             selectedTypes.value = prefs.types;
-            selectedQuestionTags.value = prefs.tags;
+            selectedQuestionTags.value = privateBank.value ? prefs.tags.filter(t=>t!=="global_mistake") : prefs.tags;
+            if (!selectedQuestionTags.value.length) selectedQuestionTags.value=["all"];
             mode.value = prefs.mode;
             randomCount.value = prefs.count;
             mistakeMinCount.value = prefs.mistakes;
@@ -4714,7 +4895,7 @@
 
           const sessionViews = ref({});
           const sessionView = computed(() => sessionViews.value[currentSubject.value]);
-          const sessionBank = () => window.quizAssets[currentSubject.value].hash;
+          const sessionBank = () => privateBank.value ? library.selected.hash : window.quizAssets[currentSubject.value].hash;
           const sessionExpired = computed(() => sessionView.value.invalid ||
             (sessionView.value.snapshot && sessionView.value.snapshot.bank !== sessionBank()));
           const canResume = computed(() => Boolean(sessionView.value.snapshot) &&
@@ -4774,7 +4955,11 @@
           const refreshSession = () => activeSlot().refresh();
           watch(() => currentUser.value?.id || null, owner => {
             closeSessions();
-            for (const subject of QuizSession.subjects) {
+            for (const subject of QuizSession.subjects) connectSlot(owner,subject);
+            refreshSessions();
+          }, { immediate: true, flush: "sync" });
+          function connectSlot(owner,subject) {
+              if(slots[subject]) return;
               slots[subject] = QuizSession.create({
                 owner, subject, storage: localStorage, knownIds: knownQuestionIds,
                 active: () => round?.subject === subject && status.value === "quiz",
@@ -4787,9 +4972,7 @@
                   return data;
                 },
               });
-            }
-            refreshSessions();
-          }, { immediate: true, flush: "sync" });
+          }
 
           const reminderKey = () => QuizSession.reminderKey(currentUser.value?.id);
           const replacementHidden = () => localStorage.getItem(reminderKey()) === "1";
@@ -4930,7 +5113,8 @@
             selectedTypes,
             mode,
             selectedQuestionTags,
-            questionTagOptions,
+            questionTagOptions:computed(()=>privateBank.value ? questionTagOptions.filter(t=>t.value!=="global_mistake") : questionTagOptions),
+            banks,library,bankDialog,bankUsed,privateBank,subjectTitle,imageDialog,zoomImage,useGuest,
             startGuide, showIntro, resetFilters,
             reviewWrong, reviewUnanswered, startSubset,
             study, studyState, refreshStudy, chapterDialog, openChapters, practiceChapter,

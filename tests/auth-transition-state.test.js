@@ -15,7 +15,7 @@ function source(name) {
 
 function app() {
   const ref = value => ({ value });
-  const state = { ...security, publicNoteRead: 0, authTransitionVersion: 0, quizHistoryEpoch: 0,
+  const state = { stopAccount() {}, ...security, publicNoteRead: 0, authTransitionVersion: 0, quizHistoryEpoch: 0,
     ProgressSync: require("../src/progress-sync.js"), progressSync: null, noteBase: "", AbortController,
     knownQuestionIds: new Set(["q1"]), noteQuestions: new Map([["q1", "Question"]]),
     setTimeout(fn, ms) { state.timeout = { fn, ms }; }, clearTimeout() {},

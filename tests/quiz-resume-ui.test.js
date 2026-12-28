@@ -24,7 +24,7 @@ async function guest(disk, nextChapter = "第一章") {
   let ui;
   const scope = Vue.effectScope();
   const context = {
-    window, QuizSession, StudyRecords: require("../src/study-records.js"),
+    window, BankLibrary: require("../src/bank-library.js"), QuizSession, StudyRecords: require("../src/study-records.js"),
     setTimeout() {}, clearTimeout() {},
     AnswerSheet: require("../src/answer-sheet.js"),
     QuestionTags: require("../src/question-tags.js"),

@@ -10,6 +10,7 @@
   };
   const clear = (storage, owner) => {
     storage.removeItem(key(owner));
+    for (const k of storage.keys?.() || []) if (k.startsWith(filterKey(owner,"b"))) storage.removeItem(k);
     for (const s of ["maogai","mayuan"]) storage.removeItem(filterKey(owner, s));
   };
 

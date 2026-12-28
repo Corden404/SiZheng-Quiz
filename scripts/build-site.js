@@ -51,6 +51,7 @@ for (const [key, pkg, file] of [
   asset(key, "vendor/" + file.split("/").pop(), fs.readFileSync(dir + "dist/" + file), mirrors);
   if (key !== "guideStyle") notices.push(pkg + "@" + version, read(dir + (pkg === "driver.js" ? "license" : "LICENSE")));
 }
+notices.push("fflate@"+devDependencies.fflate, read("node_modules/fflate/LICENSE"));
 write("vendor/LICENSES.txt", notices.join("\n\n"));
 fs.copyFileSync("node_modules/html2pdf.js/dist/html2pdf.bundle.min.js.LICENSE.txt", "dist/vendor/html2pdf.bundle.min.js.LICENSE.txt");
 // Progress normalization needs both ID sets even if only one bank has loaded.
@@ -60,7 +61,7 @@ write("manifest.js", "window.quizQuestionIds = " + JSON.stringify(loadQuestionId
 // No external stylesheet, config or helper can block rendering the loading and retry UI.
 const html = read("index.html")
   .replace('<link rel="stylesheet" href="style.css">', () => "<style>" + read("style.css") + "</style>")
-  .replace(/<script src="((?:\.\/)?(?:src\/[\w-]+|config|dist\/manifest)\.js)(?:\?[^"]*)?"><\/script>/g,
+  .replace(/<script src="((?:\.\/)?(?:src\/[\w-]+|node_modules\/fflate\/umd\/index|supabase\/functions\/_shared\/bank-format|config|dist\/manifest)\.js)(?:\?[^"]*)?"><\/script>/g,
     (_, path) => "<script>\n" + read(path).replace(/<\/script/gi, "<\\/script") + "\n</script>");
 if (/<script src=|rel="stylesheet"/.test(html)) throw Error("Unexpected blocking dependency in homepage");
 const revisionId = createHash("sha256").update(html).digest("hex").slice(0, 24);
