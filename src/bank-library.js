@@ -1,143 +1,207 @@
 // The library supplies banks to the existing question, grading and session engine.
 (function (root) {
-  function create({Vue, client, owner, ids, storage, open, leave, discard, toast}) {
+  function create({ Vue, client, owner, ids, storage, open, leave, discard, toast }) {
     const builtins = new Set(ids);
     const state = Vue.reactive({
-      list: [], busy:false, error:"", title:"", preview:null, selected:null,
-      zoom:null, loading:"", editing:null, rename:"", removing:null,
+      list: [],
+      busy: false,
+      error: "",
+      title: "",
+      preview: null,
+      selected: null,
+      zoom: null,
+      loading: "",
+      editing: null,
+      rename: "",
+      removing: null,
     });
     const dialog = Vue.ref(null);
-    let active, pending, preview, epoch=0, tenant=null, lastWake=0;
-    const current = version => version === epoch && tenant && tenant === owner();
-    const used = Vue.computed(()=>state.list.reduce((sum,b)=>sum+b.bytes,0));
+    let active, pending, preview, epoch = 0, tenant = null, lastWake = 0;
+    const current = (version) => version === epoch && tenant && tenant === owner();
+    const used = Vue.computed(() => state.list.reduce((sum, b) => sum + b.bytes, 0));
     function install(rows) {
-      state.list=rows;
+      state.list = rows;
       ids.clear();
       for (const id of builtins) ids.add(id);
-      for (const b of rows) for(let i=1;i<=b.count;i++) ids.add(b.id+":"+i);
+      for (const b of rows) for (let i = 1; i <= b.count; i++) ids.add(b.id + ":" + i);
     }
     function closePreview() {
-      preview?.close(); preview=pending=null;
-      state.preview=null; state.title="";
+      preview?.close();
+      preview = pending = null;
+      state.preview = null;
+      state.title = "";
     }
     function release() {
-      active?.close(); active=null;
-      state.selected=state.zoom=null;
+      active?.close();
+      active = null;
+      state.selected = state.zoom = null;
     }
     function reset() {
-      epoch++; tenant=null; lastWake=0;
+      epoch++;
+      tenant = null;
+      lastWake = 0;
       dialog.value?.close();
-      state.busy=false; state.error=state.loading=state.rename="";
-      state.editing=state.removing=null;
-      closePreview(); release(); install([]);
+      state.busy = false;
+      state.error = state.loading = state.rename = "";
+      state.editing = state.removing = null;
+      closePreview();
+      release();
+      install([]);
     }
     async function account(user, signal) {
-      const {data,error}=await client().rpc("prepare_account").abortSignal(signal);
-      if (error || data?.owner !== user || !["active","restoring"].includes(data?.state)) throw Error("无法获取个人数据");
+      const { data, error } = await client().rpc("prepare_account").abortSignal(signal);
+      if (error || data?.owner !== user || !["active", "restoring"].includes(data?.state)) {
+        throw Error("无法获取个人数据");
+      }
       if (signal.aborted) return;
-      if (data.state === "restoring" && Date.now()-lastWake>30000) {
-        lastWake=Date.now();
+      if (data.state === "restoring" && Date.now() - lastWake > 30000) {
+        lastWake = Date.now();
         // Only wakes a job already marked restoring. The scheduled runner also retries it.
-        client().functions.invoke("quiz-archive",{body:{}}).catch(()=>{});
+        client().functions.invoke("quiz-archive", { body: {} }).catch(() => {});
       }
       if (data.state === "active") {
-        tenant=user;
+        tenant = user;
         install(data.banks);
       }
       return data.state;
     }
-    async function request(body,version) {
+    async function request(body, version) {
       if (!current(version)) throw Error("登录已变更");
-      const {data,error}=await client().functions.invoke("quiz-bank",{body,headers:{"x-quiz-owner":tenant}});
+      const { data, error } = await client().functions.invoke("quiz-bank", {
+        body,
+        headers: { "x-quiz-owner": tenant },
+      });
       if (!current(version)) throw Error("登录已变更");
       if (error) {
-        const info=await error.context?.json?.().catch(()=>null);
+        const info = await error.context?.json?.().catch(() => null);
         throw Error(info?.message || "题库操作失败，请稍后再试");
       }
       return data;
     }
     async function run(task) {
       if (state.busy || !current(epoch)) return;
-      const version=epoch;
-      state.busy=true; state.error="";
-      try { await task(version); }
-      catch(e) { if(current(version)) state.error=e.message || "操作失败，请重试"; }
-      finally { if(current(version)) state.busy=false; }
+      const version = epoch;
+      state.busy = true;
+      state.error = "";
+      try {
+        await task(version);
+      } catch (e) {
+        if (current(version)) state.error = e.message || "操作失败，请重试";
+      } finally {
+        if (current(version)) state.busy = false;
+      }
     }
     function forget(b) {
       discard(b.id);
-      storage.removeItem(QuizSession.key(tenant,b.id));
-      storage.removeItem(StudyRecords.filterKey(tenant,b.id));
-      if (state.selected?.id===b.id) { leave(); release(); }
+      storage.removeItem(QuizSession.key(tenant, b.id));
+      storage.removeItem(StudyRecords.filterKey(tenant, b.id));
+      if (state.selected?.id === b.id) {
+        leave();
+        release();
+      }
     }
     async function refresh(version) {
-      const {data,error}=await client().rpc("prepare_account");
-      if(!current(version)) return;
-      if(error || data?.owner!==tenant || data?.state!=="active") throw Error("暂时无法刷新，请稍后重试");
-      const removed=state.list.filter(b=>!data.banks.some(r=>r.id===b.id));
+      const { data, error } = await client().rpc("prepare_account");
+      if (!current(version)) return;
+      if (error || data?.owner !== tenant || data?.state !== "active") {
+        throw Error("暂时无法刷新，请稍后重试");
+      }
+      const removed = state.list.filter((b) => !data.banks.some((r) => r.id === b.id));
       install(data.banks);
       for (const b of removed) forget(b);
-      if(state.selected) state.selected=state.list.find(r=>r.id===state.selected.id);
+      if (state.selected) state.selected = state.list.find((r) => r.id === state.selected.id);
     }
     function show() {
-      state.error=""; state.removing=state.editing=null;
+      state.error = "";
+      state.removing = state.editing = null;
       dialog.value.showModal();
       return run(refresh);
     }
     function select(event) {
-      const list=[...event.target.files]; event.target.value="";
-      if(!list.length) return;
-      return run(async version=>{
+      const list = [...event.target.files];
+      event.target.value = "";
+      if (!list.length) return;
+      return run(async (version) => {
         closePreview();
-        const book=await BankFiles.read(list);
-        if(!current(version)) return;
-        BankFormat.quota(state.list,book.data.length);
-        pending=book;
-        preview=BankFiles.view(book,"preview");
-        state.title=(list.find(f=>/\.(csv|json|zip)$/i.test(f.name))?.name || "新题库").replace(/\.[^.]+$/,"").slice(0,80);
-        state.preview={sample:preview.questions.slice(0,3),size:book.data.length,count:book.questions.length,
-          types:[...new Set(book.questions.map(q=>q.type))],images:book.images.length};
+        const book = await BankFiles.read(list);
+        if (!current(version)) return;
+        BankFormat.quota(state.list, book.data.length);
+        pending = book;
+        preview = BankFiles.view(book, "preview");
+        state.title = (list.find((f) => /\.(csv|json|zip)$/i.test(f.name))?.name || "新题库").replace(
+          /\.[^.]+$/,
+          "",
+        ).slice(0, 80);
+        state.preview = {
+          sample: preview.questions.slice(0, 3),
+          size: book.data.length,
+          count: book.questions.length,
+          types: [...new Set(book.questions.map((q) => q.type))],
+          images: book.images.length,
+        };
       });
     }
     function upload() {
-      return run(async version=>{
-        const name=new TextEncoder().encode(state.title.trim());
+      return run(async (version) => {
+        const name = new TextEncoder().encode(state.title.trim());
         if (!name.length || !pending) throw Error("请输入题库名称");
-        BankFormat.quota(state.list,pending.data.length);
-        const body=new Uint8Array(2+name.length+pending.data.length);
-        new DataView(body.buffer).setUint16(0,name.length);
-        body.set(name,2);body.set(pending.data,2+name.length);
-        await request(body.buffer,version);
-        if(!current(version)) return;
+        BankFormat.quota(state.list, pending.data.length);
+        const body = new Uint8Array(2 + name.length + pending.data.length);
+        new DataView(body.buffer).setUint16(0, name.length);
+        body.set(name, 2);
+        body.set(pending.data, 2 + name.length);
+        await request(body.buffer, version);
+        if (!current(version)) return;
         closePreview();
         await refresh(version);
-        if(current(version)) toast("已导入我的题库","success");
+        if (current(version)) toast("已导入我的题库", "success");
       });
     }
-    function manage(action,b) {
-      return run(async version=>{
-        const data=await request({action:action==="export"?"read":action,id:b.id,title:state.rename.trim()},version);
-        if(!current(version)) return;
-        if(action==="read" || action==="export") {
-          const bytes=await data.arrayBuffer();
-          const hash=btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-384",bytes))));
-          if(!current(version)) return;
-          if(hash!==b.hash) throw Error("文件校验失败，请重试");
-          const book=BankFormat.unpack(new Uint8Array(bytes));
-          if(action==="export") return BankFiles.save(book,b.title);
-          release(); active=BankFiles.view(book,b.id);
-          state.selected=b;
-          open(b,active.questions);
+    function manage(action, b) {
+      return run(async (version) => {
+        const data = await request({
+          action: action === "export" ? "read" : action,
+          id: b.id,
+          title: state.rename.trim(),
+        }, version);
+        if (!current(version)) return;
+        if (action === "read" || action === "export") {
+          const bytes = await data.arrayBuffer();
+          const hash = btoa(
+            String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-384", bytes))),
+          );
+          if (!current(version)) return;
+          if (hash !== b.hash) throw Error("文件校验失败，请重试");
+          const book = BankFormat.unpack(new Uint8Array(bytes));
+          if (action === "export") return BankFiles.save(book, b.title);
+          release();
+          active = BankFiles.view(book, b.id);
+          state.selected = b;
+          open(b, active.questions);
           dialog.value.close();
           return;
         }
-        state.editing=state.removing=null;
+        state.editing = state.removing = null;
         await refresh(version);
       });
     }
-    return {state,dialog,used,reset,account,show,select,upload,manage,release,closePreview, refresh:()=>run(refresh),
-      size:n=>(n/1e6).toFixed(3)+" MB", template:()=>BankFiles.template()};
+    return {
+      state,
+      dialog,
+      used,
+      reset,
+      account,
+      show,
+      select,
+      upload,
+      manage,
+      release,
+      closePreview,
+      refresh: () => run(refresh),
+      size: (n) => (n / 1e6).toFixed(3) + " MB",
+      template: () => BankFiles.template(),
+    };
   }
-  root.BankLibrary={create};
-  if(typeof module==="object") module.exports=root.BankLibrary;
+  root.BankLibrary = { create };
+  if (typeof module === "object") module.exports = root.BankLibrary;
 })(globalThis);

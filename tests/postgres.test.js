@@ -24,15 +24,19 @@ test("database contracts on a fresh Supabase-shaped database", async (t) => {
     $$;
     grant usage on schema auth to authenticated, anon;
   `);
-  const files = dir => fs.readdirSync(dir).filter(f => f.endsWith(".sql")).sort();
+  const files = (dir) => fs.readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
   for (const file of files("supabase/migrations")) {
-    await db.exec(fs.readFileSync("supabase/migrations/"+file,"utf8"));
+    await db.exec(fs.readFileSync("supabase/migrations/" + file, "utf8"));
   }
   for (const file of files("tests")) {
     if (!file.startsWith("database-") || /legacy-fixture|precutover/.test(file)) continue;
     await t.test(file, async () => {
-      try { await db.exec(fs.readFileSync("tests/"+file,"utf8")); }
-      catch (err) { await db.exec("rollback"); throw err; }
+      try {
+        await db.exec(fs.readFileSync("tests/" + file, "utf8"));
+      } catch (err) {
+        await db.exec("rollback");
+        throw err;
+      }
     });
   }
 });
