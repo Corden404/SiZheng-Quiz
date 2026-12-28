@@ -29,6 +29,11 @@ alter table private_security.file_cleanup enable row level security;
 revoke all on private_security.lifecycle,private_security.banks,private_security.file_cleanup from public,anon,authenticated;
 insert into storage.buckets(id,name,public) values('quiz-private','quiz-private',false) on conflict do nothing;
 
+-- Existing permissive policies for other application buckets cannot grant direct access.
+create policy quiz_files_server_only on storage.objects as restrictive for all to anon,authenticated
+  using (bucket_id not in ('quiz-private','quiz-backup'))
+  with check (bucket_id not in ('quiz-private','quiz-backup'));
+
 -- Use server timestamps. Existing accounts without reliable history get a fresh grace period.
 insert into private_security.lifecycle(user_id,last_active_at)
 select u.id,coalesce(greatest(u.created_at,u.last_sign_in_at,s.t,p.updated_at,q.t,r.t,l.t,b.t,n.t,a.t),now())
@@ -87,6 +92,14 @@ declare book private_security.banks%rowtype; doc jsonb; field text; qids text[];
 begin
   perform private_security.enter_account(p_owner);
   if p_action='reserve' then
+    -- Enforce an upload high-water mark on the free plan. Keep room for
+    -- restoring an existing user's bank while its sealed copy is retained.
+    perform pg_advisory_xact_lock(524902923);
+    if (select coalesce(sum((metadata->>'size')::bigint),0) from storage.objects)
+       + (select coalesce(sum(bytes),0) from private_security.banks where not ready)
+       + (p_meta->>'bytes')::int > 900000000 then
+      raise exception 'Site storage busy';
+    end if;
     if (select count(*)>=10 or coalesce(sum(bytes),0)+(p_meta->>'bytes')::int>10000000
         from private_security.banks where user_id=p_owner) then
       raise exception 'Bank quota exceeded';

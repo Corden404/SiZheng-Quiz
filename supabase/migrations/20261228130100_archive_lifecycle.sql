@@ -58,6 +58,8 @@ begin
    order by retry_at,last_active_at limit 1 for update skip locked;
   if not found then
     if p_owner is not null or not p_archive then return null; end if;
+    if (select coalesce(sum((metadata->>'size')::bigint),0) from storage.objects)>940000000
+      then return null; end if;
     select * into item from private_security.lifecycle l
       where state in ('active','archiving') and retry_at<=now()
         and last_active_at<=now()-interval '2160 hours'

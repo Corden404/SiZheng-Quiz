@@ -71,6 +71,7 @@ Deno.serve(async request => {
     return reply(200,"完成");
   } catch (err) {
     const dbError=err as {code?:string;message?:string};
+    if (dbError.message==="Site storage busy") return reply(503,"站点存储接近上限，已暂停新增导入");
     if (dbError.code==="23505") return reply(409,"同一份题库已导入或正在上传");
     if (dbError.message==="Bank quota exceeded") return reply(409,"题库数量或总容量已达上限");
     return reply(400,"无法完成操作，请刷新题库列表后重试");

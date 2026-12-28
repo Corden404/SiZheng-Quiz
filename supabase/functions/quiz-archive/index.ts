@@ -17,10 +17,10 @@ async function rpc(name:string,args:Record<string,unknown>) {
   if(error) throw error;
   return data;
 }
-async function cold(id:string,method:string,part?:number,body?:string) {
+async function cold(id:string,method:string,part?:number,body?:string,shard=0) {
   const base=secret("COLD_URL");
   if (!base.startsWith("https://") || !secret("ARCHIVE_TOKEN")) throw Error("Missing archive binding");
-  const res=await fetch(base+"/v1/"+id+(part===undefined?"":"/"+part),{
+  const res=await fetch(base+"/v1/"+id+(part===undefined?"":"/"+part+"?shard="+shard),{
     method,headers:{Authorization:"Bearer "+secret("ARCHIVE_TOKEN")},body,redirect:"error",
     signal:AbortSignal.timeout(15000),
   });
@@ -61,18 +61,18 @@ async function work(owner:string|null) {
   });
   try {
     const keys=JSON.parse(secret("ARCHIVE_KEYS"));
-    const loadCold=()=>getBlocks(job.info,(part:number)=>cold(job.id,"GET",part));
+    const loadCold=()=>getBlocks(job.info,(part:number)=>cold(job.id,"GET",part,undefined,job.info.shard));
     if(job.state==="archiving") {
       const files=[];
       for(const b of job.doc.banks) files.push(await download(live,job.owner+"/"+b.file_id));
       const archive=await seal(job,files,keys,secret("ARCHIVE_KEY_VERSION"));
-      job.info=archive.info;
-      await putBlocks(archive,(part:number,data:string)=>cold(job.id,"PUT",part,data));
+      job.info={...archive.info,shard:Number(secret("WRITE_SHARD")||0)};
+      await putBlocks(archive,(part:number,data:string)=>cold(job.id,"PUT",part,data,job.info.shard));
       await unseal(job,await loadCold(),keys);
       await upload(backup,job.id,archive.bytes);
       await unseal(job,await download(backup,job.id),keys);
       // Explicit opt-in. Verification mode never removes the original rows or files.
-      await finish(mode==="active"?"archive":"verify",archive.info);
+      await finish(mode==="active"?"archive":"verify",job.info);
     } else {
       let restored;
       try { restored=await unseal(job,await loadCold(),keys); }
