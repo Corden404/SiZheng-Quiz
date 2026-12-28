@@ -7,7 +7,7 @@
       zoom:null, loading:"", editing:null, rename:"", removing:null,
     });
     const dialog = Vue.ref(null);
-    let active, pending, preview, epoch=0, tenant=null;
+    let active, pending, preview, epoch=0, tenant=null, lastWake=0;
     const current = version => version === epoch && tenant && tenant === owner();
     const used = Vue.computed(()=>state.list.reduce((sum,b)=>sum+b.bytes,0));
     function install(rows) {
@@ -35,6 +35,11 @@
       const {data,error}=await client().rpc("prepare_account").abortSignal(signal);
       if (error || !["active","restoring"].includes(data?.state)) throw Error("无法获取个人数据");
       if (signal.aborted) return;
+      if (data.state === "restoring" && Date.now()-lastWake>30000) {
+        lastWake=Date.now();
+        // Only wakes a job already marked restoring. The scheduled runner also retries it.
+        client().functions.invoke("quiz-archive",{body:{}}).catch(()=>{});
+      }
       if (data.state === "active") {
         tenant=user;
         install(data.banks);

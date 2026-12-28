@@ -1,0 +1,12 @@
+name = "sizheng-cold-store"
+main = "worker.mjs"
+compatibility_date = "2026-03-02"
+workers_dev = true
+[vars]
+QUIZ_ARCHIVE_URL = "https://PROJECT_REF.supabase.co/functions/v1/quiz-archive"
+[triggers]
+crons = ["* * * * *"]
+[[d1_databases]]
+binding = "COLD"
+database_name = "sizheng-cold"
+database_id = "REPLACE_WITH_D1_ID"

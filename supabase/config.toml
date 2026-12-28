@@ -382,6 +382,14 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
+# Each handler validates the user's token with Auth. The archive scheduler
+# uses a separate secret and cannot select an arbitrary user.
+[functions.quiz-bank]
+verify_jwt = false
+
+[functions.quiz-archive]
+verify_jwt = false
+
 [functions.delete-account]
 verify_jwt = true
 
