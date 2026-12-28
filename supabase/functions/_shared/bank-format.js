@@ -83,13 +83,44 @@
     }
     check(count && !stack.length, "SVG 不完整");
   }
+  // Bound decoded image allocation before handing the file to a browser decoder.
+  function dimensions(bytes, kind) {
+    const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.length);
+    const big=i=>view.getUint16(i), little=i=>view.getUint16(i,true);
+    if (kind==="png") return [view.getUint32(16),view.getUint32(20)];
+    if (kind==="webp") {
+      const tag=String.fromCharCode(...bytes.subarray(12,16));
+      if (tag==="VP8X" && !(bytes[20]&2)) return [1+little(24)+bytes[26]*65536,1+little(27)+bytes[29]*65536];
+      if (tag==="VP8 ") return [little(26)&16383,little(28)&16383];
+      if (tag==="VP8L") {
+        const bits=view.getUint32(21,true);
+        return [1+(bits&16383),1+((bits>>14)&16383)];
+      }
+    }
+    if (kind==="jpeg") {
+      let i=2;
+      while(i+9<=bytes.length && bytes[i]===255) {
+        if (bytes[i+1]===255) { i++; continue; }
+        if ([192,193,194,195,197,198,199,201,202,203,205,206,207].includes(bytes[i+1]))
+          return [big(i+7),big(i+5)];
+        if (bytes[i+1]===218 || big(i+2)<2) break;
+        i+=2+big(i+2);
+      }
+    }
+    return [0,0];
+  }
   function mime(path, bytes) {
     validatePath(path);
     const at = (offset, text) => [...text].every((c,i) => bytes[i+offset] === c.charCodeAt(0));
     if (/\.svg$/i.test(path)) { svg(decode(bytes)); return "image/svg+xml"; }
-    if (/\.png$/i.test(path) && at(0,"\x89PNG\r\n\x1a\n") && at(12,"IHDR")) return "image/png";
-    if (/\.jpe?g$/i.test(path) && at(0,"\xff\xd8\xff")) return "image/jpeg";
-    if (/\.webp$/i.test(path) && at(0,"RIFF") && at(8,"WEBP")) return "image/webp";
+    const raster = kind => {
+      const [w,h]=dimensions(bytes,kind);
+      check(w>0 && h>0 && w*h<=16000000 && Math.max(w,h)<=16384, "图片尺寸无效或超过 1600 万像素");
+      return "image/"+kind;
+    };
+    if (/\.png$/i.test(path) && at(0,"\x89PNG\r\n\x1a\n") && at(12,"IHDR")) return raster("png");
+    if (/\.jpe?g$/i.test(path) && at(0,"\xff\xd8\xff")) return raster("jpeg");
+    if (/\.webp$/i.test(path) && at(0,"RIFF") && at(8,"WEBP")) return raster("webp");
     throw Error("图片格式与扩展名不符");
   }
   function normalize(input) {

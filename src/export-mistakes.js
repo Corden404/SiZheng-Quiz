@@ -284,6 +284,7 @@
 
         if (exportMeta.includeAnswer) {
           lines.push(`**答案：** ${normalizeLineBreaks(question.answer) || "（无）"}`);
+          if (question.explanation) lines.push(`**解析：** ${normalizeLineBreaks(question.explanation)}`);
         }
 
         if (exportMeta.includeNote && normalizeLineBreaks(question.note)) {
@@ -333,6 +334,7 @@
 
         if (exportMeta.includeAnswer) {
           lines.push(`答案：${normalizeLineBreaks(question.answer) || "（无）"}`);
+          if (question.explanation) lines.push(`解析：${normalizeLineBreaks(question.explanation)}`);
         }
 
         if (exportMeta.includeNote && normalizeLineBreaks(question.note)) {
@@ -346,6 +348,12 @@
     return lines.join("\n").trim() + "\n";
   };
 
+  function printImage(question,slot) {
+    const image=question.images?.[slot];
+    if (!image?.src?.startsWith("blob:")) return "";
+    return `<img style="display:block;max-width:100%;max-height:270px" alt="${escapeHtml(image.alt || slot)}" src="${escapeHtml(image.src)}">`;
+  }
+
   const formatMistakesPrintHtml = (questions, meta = {}) => {
     const exportMeta = createExportMeta(meta);
     const groups = buildQuestionGroups(questions, exportMeta.sortMode);
@@ -354,13 +362,13 @@
         const items = group.questions
           .map((question, index) => {
             const options = optionEntries(question)
-              .map(([key, value]) => `<li><span>${escapeHtml(key)}.</span> ${textToHtml(value)}</li>`)
+              .map(([key, value]) => `<li><span>${escapeHtml(key)}.</span> ${textToHtml(value)}${printImage(question,key)}</li>`)
               .join("");
             const note = exportMeta.includeNote && normalizeLineBreaks(question.note)
               ? `<div class="answer-block note"><strong>我的笔记：</strong>${textToHtml(question.note)}</div>`
               : "";
             const answer = exportMeta.includeAnswer
-              ? `<div class="answer-block"><strong>答案：</strong>${textToHtml(question.answer) || "（无）"}</div>`
+              ? `<div class="answer-block"><strong>答案：</strong>${textToHtml(question.answer) || "（无）"}${question.explanation ? "<br>"+textToHtml(question.explanation) : ""}${printImage(question,"解析")}</div>`
               : "";
             const reasons = exportReasonText(question, exportMeta);
             const source = reasons ? `<div class="meta source">导出来源：${escapeHtml(reasons)}</div>` : "";
@@ -370,7 +378,7 @@
                 <h3>${index + 1}. [${escapeHtml(question.type || "未知题型")}]</h3>
                 <div class="meta">错题次数：${getErrorCount(question)}</div>
                 ${source}
-                <p class="stem">${textToHtml(question.question_content)}</p>
+                <p class="stem">${textToHtml(question.question_content)}</p>${printImage(question,"题干")}
                 ${options ? `<ol class="options">${options}</ol>` : ""}
                 ${answer}
                 ${note}

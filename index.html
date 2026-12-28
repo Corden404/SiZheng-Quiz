@@ -3228,7 +3228,7 @@
           const getTypeIcon = (type) => {
             const iconMap = {
               '单项选择题': '◉', '多项选择题': '▦',
-              '辨析题': '⚖', '简答题': '✍',
+              '辨析题': '⚖', '判断题': '✓', '简答题': '✍',
               '材料分析题': '📊', '论述题': '📃'
             };
             return iconMap[type] || '❓';
@@ -4377,6 +4377,7 @@
 
             try {
               const pdfChunks = createPdfExportChunks(element);
+              await Promise.all([...element.querySelectorAll("img")].map(image=>image.decode()));
               if (!pdfChunks.length) return false;
               const pdfOptions = {
                 margin: [10, 10, 10, 10],
