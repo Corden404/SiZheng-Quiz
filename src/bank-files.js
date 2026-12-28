@@ -95,11 +95,15 @@
       "私人题库模板.csv",
     );
   }
-  function save(book, name) {
-    const files = { "questions.json": new TextEncoder().encode(JSON.stringify(book.questions, null, 2)) };
+  function archive(book, zip = root.fflate) {
+    // Keep the exported sheet within the original manifest's uncompressed size.
+    const files = { "questions.json": new TextEncoder().encode(JSON.stringify(book.questions)) };
     for (const [path, bytes] of book.files) files[path] = bytes;
+    return zip.zipSync(files, { level: 1 });
+  }
+  function save(book, name) {
     download(
-      new Blob([root.fflate.zipSync(files, { level: 1 })], { type: "application/zip" }),
+      new Blob([archive(book)], { type: "application/zip" }),
       name + ".zip",
     );
   }
@@ -121,6 +125,6 @@
     });
     return { questions, close: () => urls.forEach((url) => URL.revokeObjectURL(url)) };
   }
-  root.BankFiles = { read, save, view, template };
+  root.BankFiles = { read, save, view, template, archive };
   if (typeof module === "object") module.exports = root.BankFiles;
 })(globalThis);

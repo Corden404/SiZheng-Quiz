@@ -41,3 +41,15 @@ test("exact bank limits", () => {
   assert.throws(() => F.quota([{ bytes: 6e6 }], 4e6 + 1));
   assert.throws(() => F.quota(Array(10).fill({ bytes: 1 }), 1));
 });
+
+test("a full 10 MB bank can be exported and imported again", async () => {
+  const rows = Array.from({ length: 320 }, (_, id) => ({ ...q, id, explanation: "x".repeat(31000) }));
+  const remaining = F.LIMIT - F.pack(rows, new Map()).data.length;
+  for (let i = 0; i < remaining; i += 1000) {
+    rows[i / 1000].explanation += "y".repeat(Math.min(1000, remaining - i));
+  }
+  const book = F.pack(rows, new Map());
+  assert.equal(book.data.length, F.LIMIT);
+  const restored = await IO.read([new File([IO.archive(book, zip)], "bank.zip")], zip);
+  assert.deepEqual(restored.data, book.data);
+});
