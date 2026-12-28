@@ -47,3 +47,10 @@ node_modules/
 dist/
 style.css
 .worktrees/
+
+# Per-environment archive configuration and local secrets
+archive/wrangler.toml
+archive/.dev.vars*
+.wrangler/
+supabase/.env*
+supabase/functions/.env*
