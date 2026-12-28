@@ -4,11 +4,18 @@ function requireValid(ok) {
   if (!ok) throw Error("Archive integrity check failed");
 }
 function base64(bytes) {
+  if (bytes.toBase64) return bytes.toBase64();
   let s = "";
   for (let i = 0; i < bytes.length; i += 16384) s += String.fromCharCode(...bytes.subarray(i, i + 16384));
   return btoa(s);
 }
-const unbase64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+function unbase64(s) {
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(s);
+  const str = atob(s);
+  const bytes = new Uint8Array(str.length);
+  for (let i = 0; i < str.length; ++i) bytes[i] = str.charCodeAt(i);
+  return bytes;
+}
 const digest = async (bytes, algorithm = "SHA-256") =>
   base64(new Uint8Array(await crypto.subtle.digest(algorithm, bytes)));
 const transform = async (data, stream) =>
