@@ -20,6 +20,18 @@
       "请按之前的转换要求对照原资料修复整份题库，复查所有题目和配图，重新交付完整的可导入成品。不要只给修改片段或让我手动处理。";
   }
 
+  function isImageOnlyChoice(question) {
+    if (!question?.images || !question.options) return false;
+    const keys = Object.keys(question.options);
+    return keys.length >= 2 && keys.every(key => {
+      if (!question.images[key]?.src) return false;
+      const label = question.options[key].trim();
+      if (!label) return true;
+      const match = /^(?:见图|配图|如图|图)\s*([A-F])?$/i.exec(label);
+      return match && (!match[1] || match[1].toUpperCase() === key);
+    });
+  }
+
   function create({ Vue, client, owner, ids, storage, open, leave, discard, toast }) {
     const builtins = new Set(ids);
     const state = Vue.reactive({
@@ -98,6 +110,7 @@
       const start = (page - 1) * pageSize;
       info.sample = preview.order.slice(start, start + pageSize).map((index) => ({
         ...preview.questions[index],
+        pictureChoices: isImageOnlyChoice(preview.questions[index]),
         number: index + 1,
       }));
     }
@@ -398,6 +411,6 @@
       template: (format) => BankFiles.template(format),
     };
   }
-  root.BankLibrary = { create };
+  root.BankLibrary = { create, isImageOnlyChoice };
   if (typeof module === "object") module.exports = root.BankLibrary;
 })(globalThis);

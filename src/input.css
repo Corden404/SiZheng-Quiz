@@ -318,6 +318,23 @@ body:has(.image-viewer[open]) {overflow:hidden}
 .image-viewer button:disabled {opacity:.46}
 .image-viewer button:enabled:hover {background:#354860}
 .image-viewer button:focus-visible {outline:2px solid #6ee7b7;outline-offset:2px}
+.picture-choices {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(8px,2vw,16px)}
+.picture-choice {display:flex;flex-direction:column;min-width:0;padding:0 8px 8px}
+.picture-answer {
+  display:flex;align-items:center;justify-content:space-between;min-height:44px;
+  padding:0 5px;font-size:16px;font-weight:700;
+}
+.picture-check {
+  display:grid;place-items:center;width:20px;height:20px;border:2px solid currentColor;
+  border-radius:50%;font-size:13px;opacity:.45;
+}
+.picture-answer[aria-pressed=true] .picture-check {opacity:1;color:white;border-color:#4f46e5;background:#4f46e5}
+.picture-preview {
+  display:grid;place-items:center;flex:1;min-width:0;background:white;border-radius:8px;
+  cursor:zoom-in;overflow:hidden;
+}
+.picture-preview .quiz-media {width:100%;max-height:15rem;margin:0;border-radius:0}
+.picture-choice button:focus-visible {outline:2px solid #10b981;outline-offset:1px;border-radius:8px}
 @media(max-height:500px) {
   .image-viewer header {padding-block:2px}
   .image-viewer footer {padding-block:4px}

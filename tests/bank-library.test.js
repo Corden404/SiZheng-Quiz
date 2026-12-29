@@ -8,6 +8,18 @@ require("../src/bank-files.js");
 global.QuizSession = require("../src/quiz-session.js");
 global.StudyRecords = require("../src/study-records.js");
 
+test("only complete sets of picture options with matching placeholders use two columns", () => {
+  const options = { A: "见图 A", B: "配图 B", C: "见图", D: "如图", E: "图E", F: "" };
+  const images = Object.fromEntries(Object.keys(options).map(key => [key, { src: "blob:" + key }]));
+  assert.equal(Library.isImageOnlyChoice({ options, images }), true);
+  assert.equal(Library.isImageOnlyChoice({ options: { A: "配图 A", B: "见图 B" }, images }), true);
+  assert.equal(Library.isImageOnlyChoice({ options, images: { A: images.A } }), false);
+  assert.equal(Library.isImageOnlyChoice({ options, images: {} }), false);
+  assert.equal(Library.isImageOnlyChoice({ options: { ...options, A: "见图 B" }, images }), false);
+  assert.equal(Library.isImageOnlyChoice({ options: { ...options, B: "图 B 中的曲线先上升" }, images }), false);
+  assert.equal(Library.isImageOnlyChoice({ images }), false);
+});
+
 function fixture() {
   const ids = new Set(["official"]), calls = [], removed = [];
   const account = { owner: "a", state: "active", banks: [], bank_email_verified: true };

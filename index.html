@@ -1494,13 +1494,22 @@
           </div>
           <details v-for="q in library.preview.sample" :key="q.id" class="py-2 text-sm border-t border-brand-200 break-words">
             <summary class="cursor-pointer">{{ q.number }}. {{ q.question_content || '图片题' }} <span v-if="Object.keys(q.images).length" class="whitespace-nowrap text-xs font-bold text-brand-700 dark:text-brand-300">含图</span></summary>
-            <p v-for="(v,k) in q.options" :key="k">{{ k }}. {{ v }}</p>
-            <p>答案：{{ q.answer }} {{ q.explanation }}</p>
-            <figure v-for="(image,k) in q.images" :key="k">{{ k }}图
-              <button type="button" class="block max-w-full cursor-zoom-in" :aria-label="'放大' + k + '图'" @click="zoomImage(image)">
-                <img class="max-h-32" :alt="image.alt" :src="image.src">
-              </button>
-            </figure>
+            <button v-if="q.images.题干" type="button" class="block max-w-full cursor-zoom-in my-2" aria-label="放大题干图" @click="zoomImage(q.images.题干)">
+              <img class="max-h-32" v-bind="q.images.题干">
+            </button>
+            <div :class="q.pictureChoices ? 'picture-choices my-3' : 'space-y-1 my-2'">
+              <div v-for="(text,opt) in q.options" :key="opt" class="min-w-0">
+                <strong>{{ opt }}</strong><span v-if="!q.pictureChoices">. {{ text }}</span>
+                <button v-if="q.images[opt]" type="button" class="block max-w-full cursor-zoom-in mt-1" :aria-label="'放大选项 ' + opt" @click="zoomImage(q.images[opt])">
+                  <img class="max-h-32 object-contain" v-bind="q.images[opt]">
+                </button>
+              </div>
+            </div>
+            <p><strong>答案</strong>　{{ q.answer }}</p>
+            <p v-if="q.explanation">{{ q.explanation }}</p>
+            <button v-if="q.images.解析" type="button" class="block max-w-full cursor-zoom-in my-2" aria-label="放大解析图" @click="zoomImage(q.images.解析)">
+              <img class="max-h-32" v-bind="q.images.解析">
+            </button>
           </details>
           <div class="flex items-center gap-4 mt-3">
             <button v-if="library.emailVerified" class="bank-primary" :disabled="!library.title.trim() || library.busy" @click="banks.upload">确认导入</button>
@@ -2136,11 +2145,18 @@
             aria-hidden="true">
             <div class="text-lg sm:text-xl font-medium mb-6 whitespace-pre-wrap leading-relaxed dark:text-slate-100">
               {{ adjacentQuestionPreview.question_content }}
+              <img v-if="adjacentQuestionPreview.images?.题干" class="quiz-media" v-bind="adjacentQuestionPreview.images.题干">
             </div>
 
             <div class="flex-1">
               <div v-if="isPreviewObjective(adjacentQuestionPreview)" class="space-y-3">
-                <div v-if="isPreviewChoice(adjacentQuestionPreview)" class="flex flex-col gap-3">
+                <div v-if="isImageOnlyChoice(adjacentQuestionPreview)" class="picture-choices">
+                  <div v-for="(_, opt) in adjacentQuestionPreview.options" :key="opt" class="picture-choice border-2 border-slate-200 dark:border-slate-700 rounded-xl">
+                    <div class="picture-answer">{{ opt }}</div>
+                    <div class="picture-preview"><img class="quiz-media" v-bind="adjacentQuestionPreview.images[opt]"></div>
+                  </div>
+                </div>
+                <div v-else-if="isPreviewChoice(adjacentQuestionPreview)" class="flex flex-col gap-3">
                   <div v-for="opt in ['A','B','C','D','E','F']" :key="opt"
                     v-show="previewOptionVisible(adjacentQuestionPreview, opt)"
                     class="flex items-start text-left p-3 sm:p-4 border-2 rounded-xl transition-all duration-200 text-base sm:text-lg relative overflow-hidden group w-full border-slate-200 dark:border-slate-600 bg-slate-50 dark:bg-slate-700/50 text-slate-700 dark:text-slate-200">
@@ -2189,7 +2205,24 @@
         <div class="flex-1">
           <!-- A. 客观题输入区 -->
           <div v-if="isObjective" class="space-y-3">
-            <div v-if="isChoice" class="flex flex-col gap-3">
+            <div v-if="isChoice && isImageOnlyChoice(currentQuestion)">
+              <p class="mb-2 text-xs text-slate-500 dark:text-slate-400">点字母作答，点图片放大</p>
+              <div class="picture-choices">
+                <div v-for="(_, opt) in currentQuestion.options" :key="opt" :class="getOptionClass(opt)"
+                  class="picture-choice border-2 rounded-xl transition-colors">
+                  <button type="button" class="picture-answer" :data-answer-option="opt" :aria-label="'选择 ' + opt"
+                    :aria-pressed="userSelection.includes(opt)" @click="selectOption(opt)">
+                    {{ opt }}
+                    <span class="picture-check" aria-hidden="true">{{ userSelection.includes(opt) ? '✓' : '' }}</span>
+                  </button>
+                  <button type="button" class="picture-preview" data-swipe-ignore :aria-label="'放大选项 ' + opt"
+                    @click="zoomImage(currentQuestion.images[opt])">
+                    <img class="quiz-media" v-bind="currentQuestion.images[opt]">
+                  </button>
+                </div>
+              </div>
+            </div>
+            <div v-else-if="isChoice" class="flex flex-col gap-3">
               <!-- 对于既有选项字母又有具体文本的新情况 -->
               <button v-for="opt in ['A','B','C','D','E','F']" :key="opt"
                 v-show="currentQuestion.options ? currentQuestion.options[opt] : (opt !== 'E' && opt !== 'F' || (opt === 'E' && hasOptionE) || (opt === 'F' && hasOptionF))"
@@ -5376,6 +5409,7 @@
             hasSubmitted,
             isCorrect,
             isChoice,
+            isImageOnlyChoice: BankLibrary.isImageOnlyChoice,
             isJudgment,
             isObjective,
             hasOptionE,
