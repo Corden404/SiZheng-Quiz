@@ -76,3 +76,25 @@ test("do not expose a late private preview across identity changes", async () =>
   assert.equal(library.state.preview, null);
   assert.equal(library.state.title, "");
 });
+
+test("page illustrated questions first without changing the original numbers or upload order", async () => {
+  const { library, calls } = fixture();
+  await library.account("a", new AbortController().signal);
+  const csv = ["题号,题型,题干,答案,解析图", ...Array.from({ length: 7 }, (_, i) =>
+    [i + 1, "判断", "第" + (i + 1) + "题", "正确", i >= 5 ? "media/a.svg" : ""].join(","))].join("\n");
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="5" height="5"><circle r="1"/></svg>';
+  const files = [new File([csv], "quiz.csv"), new File([svg], "a.svg")];
+  await library.select({ target: { files } });
+  const preview = library.state.preview;
+  assert.equal(preview.pages, 2);
+  assert.deepEqual(preview.sample.map((q) => q.number), [6, 7, 1, 2, 3]);
+  assert.ok(preview.sample[0].images.解析.src);
+  library.previewPage(2);
+  library.previewPage(3);
+  assert.deepEqual(preview.sample.map((q) => q.number), [4, 5]);
+  await library.upload();
+  const { body } = calls[0].opts;
+  const offset = 2 + new DataView(body).getUint16(0);
+  const book = F.unpack(new Uint8Array(body, offset));
+  assert.deepEqual(book.questions.map((q) => q.id), ["1", "2", "3", "4", "5", "6", "7"]);
+});

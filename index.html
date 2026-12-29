@@ -1369,8 +1369,8 @@
       </div>
       <div class="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-600"><div class="bg-brand-500 h-full" :style="{width: bankUsed/100000+'%'}"></div></div>
       <div class="rounded-2xl p-4 bg-brand-50 dark:bg-surface-900 mt-5">
-        <div class="flex justify-between gap-2 items-center">
-          <button class="bank-primary" :disabled="library.busy || library.list.length>=10" @click="$refs.bankFile.click()">＋ 导入题库</button>
+        <div class="flex flex-wrap justify-between gap-2 items-center">
+          <button class="bank-primary flex-none whitespace-nowrap" :disabled="library.busy || library.list.length>=10" @click="$refs.bankFile.click()">＋ 导入题库</button>
           <input ref="bankFile" type="file" hidden multiple accept=".csv,.json,.zip,.jpg,.jpeg,.png,.webp,.svg" @change="banks.select">
           <div class="flex flex-wrap justify-end gap-x-3 font-bold text-sm text-brand-800 dark:text-brand-300">
             <button aria-label="下载 CSV 模板" @click="banks.template('csv')">CSV 模板 ↓</button>
@@ -1387,8 +1387,16 @@
           <p class="text-sm my-2">{{ library.preview.count }} 题 · {{ library.preview.chapters }} 个章节 · {{ library.preview.images }} 张图</p>
           <p class="text-xs mb-2">新增 {{ library.preview.size.toLocaleString() }} 字节 · 剩余 {{ banks.size(10000000-bankUsed-library.preview.size) }}</p>
           <p class="text-xs mb-2">{{ library.preview.types.join(' / ') }}</p>
-          <details v-for="(q,i) in library.preview.sample" :key="q.id" class="py-2 text-sm border-t border-brand-200 break-words">
-            <summary class="cursor-pointer">{{ i+1 }}. {{ q.question_content || '图片题' }}</summary>
+          <div class="flex flex-wrap items-center justify-between gap-2 my-2 text-sm">
+            <strong>题目预览<span v-if="library.preview.images" class="text-xs font-normal"> · 配图题优先</span></strong>
+            <div v-if="library.preview.pages > 1" class="flex items-center gap-3">
+              <button class="py-2 disabled:opacity-50" :disabled="library.preview.page === 1" @click="banks.previewPage(library.preview.page-1)">上一页</button>
+              <span aria-live="polite">{{ library.preview.page }} / {{ library.preview.pages }}</span>
+              <button class="py-2 disabled:opacity-50" :disabled="library.preview.page === library.preview.pages" @click="banks.previewPage(library.preview.page+1)">下一页</button>
+            </div>
+          </div>
+          <details v-for="q in library.preview.sample" :key="q.id" class="py-2 text-sm border-t border-brand-200 break-words">
+            <summary class="cursor-pointer">{{ q.number }}. {{ q.question_content || '图片题' }} <span v-if="Object.keys(q.images).length" class="text-xs font-bold text-brand-700 dark:text-brand-300">含图</span></summary>
             <p v-for="(v,k) in q.options" :key="k">{{ k }}. {{ v }}</p>
             <p>答案：{{ q.answer }} {{ q.explanation }}</p>
             <figure v-for="(image,k) in q.images" :key="k">{{ k }}图<img class="max-h-32" :alt="image.alt" :src="image.src"></figure>

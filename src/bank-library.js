@@ -31,6 +31,17 @@
       state.preview = null;
       state.title = "";
     }
+    const pageSize = 5;
+    function previewPage(page) {
+      const info = state.preview;
+      if (!info || page < 1 || page > info.pages) return;
+      info.page = page;
+      const start = (page - 1) * pageSize;
+      info.sample = preview.order.slice(start, start + pageSize).map((index) => ({
+        ...preview.questions[index],
+        number: index + 1,
+      }));
+    }
     function release() {
       active?.close();
       active = null;
@@ -128,6 +139,12 @@
         BankFormat.quota(state.list, book.data.length);
         pending = book;
         preview = BankFiles.view(book, "preview");
+        const illustrated = [], plain = [];
+        preview.questions.forEach((q, i) => {
+          (Object.keys(q.images).length ? illustrated : plain).push(i);
+        });
+        // Only reorder the preview. The original order defines the saved question IDs.
+        preview.order = illustrated.concat(plain);
         state.title = (list.find((f) => /\.(csv|json|zip)$/i.test(f.name))?.name || "新题库").replace(
           /\.[^.]+$/,
           "",
@@ -135,13 +152,16 @@
         const types = new Map();
         for (const { type } of book.questions) types.set(type, (types.get(type) || 0) + 1);
         state.preview = {
-          sample: preview.questions.slice(0, 3),
+          page: 1,
+          pages: Math.ceil(book.questions.length / pageSize),
+          sample: [],
           size: book.data.length,
           count: book.questions.length,
           types: Array.from(types, ([type, count]) => type + " " + count + " 题"),
           chapters: new Set(book.questions.map((q) => q.chapter)).size,
           images: book.images.length,
         };
+        previewPage(1);
       });
     }
     function upload() {
@@ -200,6 +220,7 @@
       manage,
       release,
       closePreview,
+      previewPage,
       refresh: () => run(refresh),
       size: (n) => (n / 1e6).toFixed(3) + " MB",
       template: (format) => BankFiles.template(format),
