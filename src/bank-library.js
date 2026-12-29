@@ -209,7 +209,7 @@
       return run(async (version) => {
         await refresh(version);
         if (current(version) && !state.emailVerified) {
-          throw Error("尚未验证。请先点击邮件里的链接，再回来刷新。");
+          throw Error("尚未验证。请等邮件链接打开的页面显示“邮箱已验证”。若链接已失效，请重新发送。");
         }
       });
     }

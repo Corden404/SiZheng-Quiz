@@ -1405,7 +1405,7 @@
           </div>
         </div>
         <p class="my-3 text-slate-600 dark:text-slate-300">{{ library.verificationSent
-          ? '点击邮件中的登录链接，再回到这里刷新状态。没有收到？请检查垃圾邮件。'
+          ? '打开最新邮件里的登录链接，等新页面显示“邮箱已验证”后，再回到这里刷新状态。'
           : '可以先在本机预览题目。验证后，就能把题库存到账号里。' }}</p>
         <div class="flex items-center flex-wrap gap-x-4 gap-y-1">
           <button class="bank-primary" :disabled="library.busy || library.resendSeconds>0" @click="banks.sendVerification">
@@ -2475,17 +2475,49 @@
       window.addEventListener("unhandledrejection", () => _showGlobalError("操作失败，请重试。"));
 
       const localStorage = QuizBoot.storage();
-      // The URL is only a hint for presentation. Only prepare_account grants upload access.
-      let emailReturn = /(?:^#|&)type=(magiclink|email|signup)(?:&|$)/.test(window.location?.hash || "");
+      // Vue resets the quiz history on mount, before the lazy Auth SDK may be ready.
+      // Take the fragment synchronously and remove it from the current history entry.
+      function takeEmailLink() {
+        const hash = window.location?.hash;
+        if (!hash || !/(?:^#|&)(?:access_token|refresh_token|error|error_code|type)=/.test(hash)) return null;
+        window.history.replaceState(window.history.state, "", window.location.href.split("#")[0]);
+        const params = new URLSearchParams(hash.slice(1));
+        const access_token = params.get("access_token");
+        const refresh_token = params.get("refresh_token");
+        if (params.has("error") || params.has("error_code") || !access_token || !refresh_token ||
+            !["magiclink", "email", "signup"].includes(params.get("type"))) {
+          return { error: "链接已失效或不完整，请在「我的题库」重新发送验证邮件。" };
+        }
+        return { access_token, refresh_token };
+      }
+      let emailReturnOwner = null;
+      let emailReturnError = "";
       let supabaseClient = null;
-      const accountReady = QuizBoot.account.then(loaded => {
+      const accountReady = (async () => {
+        const link = takeEmailLink();
+        if (link) emailReturnError = link.error || "请检查网络后，在「我的题库」重新发送验证邮件。";
+        const loaded = await QuizBoot.account;
         const config = window.APP_CONFIG;
         if (!loaded || !config?.SUPABASE_URL || !config.SUPABASE_KEY) return null;
-        supabaseClient = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_KEY, {
-          auth: { flowType: "implicit" },
+        const client = window.supabase.createClient(config.SUPABASE_URL, config.SUPABASE_KEY, {
+          auth: { flowType: "implicit", detectSessionInUrl: false },
         });
+        if (link && !link.error) {
+          // Only a session accepted by Auth can reach prepare_account. The server
+          // still checks the signed email proof before allowing any upload.
+          try {
+            const { data, error } = await client.auth.setSession(link);
+            if (!error && data?.session?.user?.id) {
+              emailReturnOwner = data.session.user.id;
+              emailReturnError = "";
+            }
+          } catch {
+            // Never log a callback or discard a prior session on a bad link.
+          }
+        }
+        supabaseClient = client;
         return supabaseClient;
-      }).catch(() => null);
+      })().catch(() => null);
 
       createApp({
         components: {
@@ -2828,10 +2860,10 @@
                   library.loading="";
                   library.restoring=false;
                   library.checks=0;
-                  if (emailReturn) {
-                    emailReturn=false;
+                  if (emailReturnOwner === session.user.id) {
+                    emailReturnOwner=null;
                     if (library.emailVerified) showToast("邮箱已验证", "success", "可以在「我的题库」中上传题库了。");
-                    else showToast("已登录", "info", "请在「我的题库」中查看验证状态。");
+                    else showToast("邮箱验证尚未完成", "warning", "请在「我的题库」重新发送验证邮件。");
                   }
                   return applyAuthSession(session);
                 }
@@ -3063,6 +3095,7 @@
 
             storageWarning.value = localStorage.temporary;
             const client = await accountReady;
+            if (emailReturnError) showToast("邮箱验证未完成", "warning", emailReturnError);
             if (!client) return;
 
             const checkReturn=async()=>{
