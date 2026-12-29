@@ -1530,32 +1530,24 @@
     </dialog>
 
     <!-- 1. 设置页面 (Setup Page - Redesigned) -->
-    <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning" class="study-home">
+    <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning || !!library.opening" class="study-home">
       <!-- 科目切换 Tab -->
       <div class="flex justify-center mb-6 subject-tabs">
-        <div class="bg-slate-200/50 dark:bg-surface-800 p-1 rounded-2xl flex shadow-inner overflow-x-auto w-full sm:w-auto custom-scrollbar">
-          <button :aria-pressed="currentSubject === 'maogai'" @click="chooseSubject('maogai')" :disabled="bankState.maogai === 'loading'"
-            :class="currentSubject === 'maogai' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
-            class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
-            毛概{{ bankState.maogai === 'failed' ? ' · 重试' : bankState.maogai === 'loading' ? ' · 加载中' : '' }}
-            <span v-if="bankState.maogai === 'ready' && sessionViews.maogai?.snapshot && currentSubject !== 'maogai'"
+        <div role="group" aria-label="选择题库" class="bg-slate-200/50 dark:bg-surface-800 p-1 rounded-2xl flex flex-wrap justify-center shadow-inner min-w-0 w-full sm:w-auto">
+          <button v-for="tab in subjectTabs" :key="tab.id" :title="tab.title"
+            :aria-pressed="currentSubject === tab.id" @click="chooseSubject(tab.id)"
+            :disabled="bankState[tab.id] === 'loading' || (!bankState[tab.id] && library.busy)"
+            :class="currentSubject === tab.id ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
+            class="flex items-center justify-center flex-auto sm:flex-none max-w-[50%] sm:max-w-[16rem] min-h-11 px-2 sm:px-6 py-2.5 rounded-xl transition-colors text-sm sm:text-base whitespace-nowrap">
+            <span class="truncate">{{ tab.title }}</span>
+            <span v-if="library.opening === tab.id || bankState[tab.id] === 'loading'" class="ml-1">· 加载中</span>
+            <span v-else-if="bankState[tab.id] === 'failed'" class="ml-1">· 重试</span>
+            <span v-else-if="sessionViews[tab.id]?.snapshot && currentSubject !== tab.id"
               aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
-          <button :aria-pressed="currentSubject === 'mayuan'" @click="chooseSubject('mayuan')" :disabled="bankState.mayuan === 'loading'"
-            :class="currentSubject === 'mayuan' ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
-            class="px-4 sm:px-6 py-2.5 rounded-xl transition-all duration-300 text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">
-            马原{{ bankState.mayuan === 'failed' ? ' · 重试' : bankState.mayuan === 'loading' ? ' · 加载中' : '' }}
-            <span v-if="bankState.mayuan === 'ready' && sessionViews.mayuan?.snapshot && currentSubject !== 'mayuan'"
-              aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
-          </button>
-          <button :aria-pressed="privateBank" @click="currentUser ? banks.show() : openAuthModal('login')"
-            :class="privateBank ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-700 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 font-medium'"
-            class="px-4 sm:px-6 py-2.5 rounded-xl text-sm sm:text-base flex-shrink-0 flex-1 whitespace-nowrap">我的题库</button>
+          <button aria-haspopup="dialog" @click="currentUser ? banks.show() : openAuthModal('login')"
+            class="px-2 sm:px-6 py-2.5 rounded-xl text-sm sm:text-base flex-auto sm:flex-none whitespace-nowrap text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium">我的题库</button>
         </div>
-      </div>
-      <div v-if="privateBank" class="flex items-center justify-between gap-3 mb-4 px-4 py-3 rounded-xl bg-brand-50 dark:bg-surface-800">
-        <strong class="break-all text-brand-800 dark:text-brand-300">{{ subjectTitle }}</strong>
-        <button @click="banks.show" class="text-sm flex-none font-bold">切换题库 ›</button>
       </div>
 
       <!-- 四栏并列布局 -->
@@ -2817,6 +2809,11 @@
             },
           });
           const {state:library,dialog:bankDialog,used:bankUsed}=banks;
+          const subjectTabs = computed(() => [
+            { id: "maogai", title: "毛概" },
+            ...(currentUser.value ? library.list : []),
+            { id: "mayuan", title: "马原" },
+          ]);
           const privateBank=computed(()=>library.selected?.id===currentSubject.value);
           const subjectTitle=computed(()=>privateBank.value ? library.selected.title : currentSubject.value==="mayuan" ? "马原" : "毛概");
           const imageDialog=ref(null);
@@ -2886,6 +2883,13 @@
           }
 
           const chooseSubject = async subject => {
+            if (!bankState.value[subject]) {
+              const bank = library.list.find(b => b.id === subject);
+              if (!bank || !currentUser.value || subject === currentSubject.value || library.busy) return;
+              quizRequest++;
+              isStartingQuiz.value = false;
+              return banks.manage("read", bank);
+            }
             if (bankState.value[subject] === "loading") return;
             if (bankState.value[subject] === "failed") {
               const request = ++quizRequest;
@@ -5310,7 +5314,7 @@
             mode,
             selectedQuestionTags,
             questionTagOptions:computed(()=>privateBank.value ? questionTagOptions.filter(t=>t.value!=="global_mistake") : questionTagOptions),
-            banks,library,bankDialog,bankUsed,privateBank,subjectTitle,imageDialog,zoomImage,useGuest,
+            banks,library,bankDialog,bankUsed,privateBank,subjectTabs,subjectTitle,imageDialog,zoomImage,useGuest,
             startGuide, showIntro, resetFilters,
             reviewWrong, reviewUnanswered, startSubset,
             study, studyState, refreshStudy, chapterDialog, openChapters, practiceChapter,

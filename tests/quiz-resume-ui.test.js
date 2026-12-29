@@ -43,6 +43,28 @@ async function guest(disk, nextChapter = "第一章") {
   return { ui, scope, render: () => renderToString(Vue.createSSRApp({ template, setup: () => ui })) };
 }
 
+test("imported banks are direct subject choices between the built-ins and follow the account catalog", async t => {
+  const { ui, scope, render } = await guest({ getItem: () => null, setItem() {}, removeItem() {} });
+  t.after(() => { ui.currentUser.value = null; scope.stop(); });
+  const bank = { id: "b" + "2".repeat(32), title: "私人题库模板" };
+  const calls = [];
+  ui.banks.manage = (action, row) => calls.push([action, row.id]);
+  ui.library.list = [bank];
+  assert.doesNotMatch(await render(), /私人题库模板/);
+  ui.currentUser.value = { id: "owner" };
+  const tabs = await render();
+  assert.match(tabs, /毛概[\s\S]*私人题库模板[\s\S]*马原[\s\S]*我的题库/);
+  assert.equal(calls.length, 0);
+  await ui.chooseSubject(bank.id);
+  assert.deepEqual(calls, [["read", bank.id]]);
+  ui.library.list = [{ ...bank, title: "期末复习" }, { id: "b" + "3".repeat(32), title: "模拟练习" }];
+  assert.match(await render(), /期末复习[\s\S]*模拟练习/);
+  ui.library.list = [];
+  await ui.chooseSubject(bank.id);
+  assert.equal(calls.length, 1);
+  assert.doesNotMatch(await render(), /期末复习|模拟练习/);
+});
+
 test("the Vue subject picker renders a saved round and restores live quiz state without grading twice", async () => {
   const map = new Map();
   const disk = {

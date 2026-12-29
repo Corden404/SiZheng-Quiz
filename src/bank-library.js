@@ -5,6 +5,7 @@
     const state = Vue.reactive({
       list: [],
       busy: false,
+      opening: null,
       error: "",
       title: "",
       preview: null,
@@ -92,6 +93,7 @@
       lastWake = 0;
       dialog.value?.close();
       state.busy = false;
+      state.opening = null;
       state.error = state.loading = state.rename = "";
       state.editing = state.removing = null;
       closePreview();
@@ -146,9 +148,15 @@
       try {
         await task(version);
       } catch (e) {
-        if (current(version)) state.error = e.message || "操作失败，请重试";
+        if (current(version)) {
+          state.error = e.message || "操作失败，请重试";
+          if (state.opening && !dialog.value?.open) toast("题库打开失败", "error", state.error);
+        }
       } finally {
-        if (current(version)) state.busy = false;
+        if (current(version)) {
+          state.busy = false;
+          state.opening = null;
+        }
       }
     }
     function forget(b) {
@@ -302,6 +310,7 @@
     }
     function manage(action, b) {
       return run(async (version) => {
+        if (action === "read") state.opening = b.id;
         const data = await request({
           action: action === "export" ? "read" : action,
           id: b.id,
@@ -321,7 +330,7 @@
           active = BankFiles.view(book, b.id);
           state.selected = b;
           open(b, active.questions);
-          dialog.value.close();
+          if (dialog.value?.open) dialog.value.close();
           return;
         }
         state.editing = state.removing = null;
