@@ -66,6 +66,28 @@ test("upload uses the validated data, includes current owner, and clears preview
   assert.equal(F.unpack(new Uint8Array(body, start)).questions[0].type, "判断题");
   assert.equal(library.state.preview, null);
 });
+
+test("manual retry, cancellation and timeout resume only the current account check", async () => {
+  const { library } = fixture();
+  const controller = new AbortController();
+  const pending = library.waitForRetry(controller.signal, 30000);
+  assert.equal(library.state.waiting, true);
+  library.retry();
+  library.retry();
+  await pending;
+  assert.equal(library.state.waiting, false);
+  const second = library.waitForRetry(controller.signal, 30000);
+  controller.abort();
+  await second;
+  await library.waitForRetry(controller.signal, 30000);
+  await library.waitForRetry(new AbortController().signal, 1);
+  assert.equal(library.state.waiting, false);
+  library.state.restoring = true;
+  library.state.checks = 5;
+  library.reset();
+  assert.equal(library.state.checks, 0);
+  assert.equal(library.state.restoring, false);
+});
 test("do not expose a late private preview across identity changes", async () => {
   const { library } = fixture();
   await library.account("a", new AbortController().signal);

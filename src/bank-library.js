@@ -11,6 +11,9 @@
       selected: null,
       zoom: null,
       loading: "",
+      restoring: false,
+      waiting: false,
+      checks: 0,
       editing: null,
       rename: "",
       removing: null,
@@ -19,6 +22,25 @@
     let active, pending, preview, epoch = 0, tenant = null, lastWake = 0;
     const current = (version) => version === epoch && tenant && tenant === owner();
     const used = Vue.computed(() => state.list.reduce((sum, b) => sum + b.bytes, 0));
+    let retry;
+    function waitForRetry(signal, delay) {
+      if (signal.aborted) return Promise.resolve();
+      return new Promise((resolve) => {
+        const finish = () => {
+          clearTimeout(timer);
+          signal.removeEventListener("abort", finish);
+          root.removeEventListener?.("online", finish);
+          retry = null;
+          state.waiting = false;
+          resolve();
+        };
+        const timer = setTimeout(finish, delay);
+        retry = finish;
+        signal.addEventListener("abort", finish, { once: true });
+        root.addEventListener?.("online", finish, { once: true });
+        state.waiting = true;
+      });
+    }
     function install(rows) {
       state.list = rows;
       ids.clear();
@@ -48,6 +70,9 @@
       state.selected = state.zoom = null;
     }
     function reset() {
+      retry?.();
+      state.restoring = false;
+      state.checks = 0;
       epoch++;
       tenant = null;
       lastWake = 0;
@@ -214,6 +239,8 @@
       used,
       reset,
       account,
+      waitForRetry,
+      retry: () => retry?.(),
       show,
       select,
       upload,
