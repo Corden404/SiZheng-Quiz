@@ -13,7 +13,7 @@ test("database contracts on a fresh Supabase-shaped database", async (t) => {
     create schema auth;
     create schema storage;
     create table storage.buckets (id text primary key, name text, public boolean);
-    create table storage.objects (bucket_id text, metadata jsonb);
+    create table storage.objects (bucket_id text, name text, metadata jsonb);
     create table auth.users (
       id uuid primary key, email text, created_at timestamptz, updated_at timestamptz,
       last_sign_in_at timestamptz

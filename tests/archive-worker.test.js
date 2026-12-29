@@ -4,6 +4,21 @@ const { DatabaseSync } = require("node:sqlite");
 const { randomBytes, createHash } = require("node:crypto");
 const fs = require("node:fs");
 
+test("health alerts use only aggregate counts and warn before admission limits", async () => {
+  const { healthReport } = await import("../supabase/functions/quiz-archive/health.mjs");
+  const metrics = {
+    database_bytes: 399999999, storage_bytes: 799999999, cold_payload_estimate_bytes: 349999999,
+    restoring: 9, overdue_jobs: 0, overdue_cleanup: 0, missing_backups: 0,
+  };
+  assert.deepEqual(healthReport(metrics).warnings, []);
+  for (const name of Object.keys(metrics)) {
+    const report = healthReport({ ...metrics, [name]: metrics[name] + 1, owner: "private" });
+    assert.deepEqual(report.warnings, [name]);
+    assert.ok(!("owner" in report.metrics));
+  }
+  assert.throws(() => healthReport({}));
+});
+
 test("10 MB incompressible archive: D1 transport, owner binding, corruption and cleanup", async () => {
   const { default: worker } = await import("../archive/worker.mjs");
   const { seal, unseal, putBlocks, getBlocks } = await import(

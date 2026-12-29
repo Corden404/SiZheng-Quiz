@@ -1,5 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.1";
 import { getBlocks, putBlocks, seal, unseal } from "./codec.mjs";
+import { healthReport } from "./health.mjs";
 
 const secret = (key: string) => Deno.env.get(key) || "";
 const admin = createClient(secret("SUPABASE_URL"), secret("SUPABASE_SERVICE_ROLE_KEY"), {
@@ -47,6 +48,16 @@ async function upload(bucket: typeof live, path: string, data: Uint8Array) {
 }
 const cleanup = (op: string, values: string[] = []) =>
   rpc("quiz_archive_cleanup", { p_op: op, p_values: values });
+async function monitor() {
+  try {
+    const report = healthReport(await rpc("quiz_archive_health", {}));
+    if (report.warnings.length) console.warn(JSON.stringify(report));
+    else console.info(JSON.stringify(report));
+  } catch {
+    // Monitoring can't stop a return or prevent an expired file from being removed.
+    console.warn("quiz_archive_health unavailable");
+  }
+}
 async function sweep() {
   const { files, archives } = await cleanup("list");
   if (files?.length) {
@@ -138,7 +149,9 @@ Deno.serve(async (req) => {
   try {
     if (scheduled) {
       // Cleanup failure must not block returns.
-      const results = await Promise.allSettled([sweep(), work(null)]);
+      const results = await Promise.allSettled([
+        sweep(), work(null), new Date().getUTCMinutes() % 5 === 0 ? monitor() : undefined,
+      ]);
       if (results.some((r) => r.status === "rejected")) return response(503);
     } else await work(owner);
     return response(204);

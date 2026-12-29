@@ -20,7 +20,7 @@ npm test
 npm run build
 ```
 
-先备份目标数据库，在 Supabase CLI 中连接测试项目，检查已有迁移历史。对已更新到 `20261219020222` 的站点，此次仅新增 `20261228130000_private_quiz_banks.sql` 和 `20261228130100_archive_lifecycle.sql`。全新项目需要完整迁移。两个私有桶均由迁移创建，如有同名桶先核对用途。
+先备份目标数据库，在 Supabase CLI 中连接测试项目，检查已有迁移历史。对已更新到 `20261219020222` 的站点，依次应用 `20261228130000_private_quiz_banks.sql`、`20261228130100_archive_lifecycle.sql` 和 `20261229043545_archive_health.sql`。全新项目需要完整迁移。两个私有桶均由迁移创建，如有同名桶先核对用途。
 
 ```powershell
 supabase link --project-ref <测试项目引用>
@@ -96,9 +96,22 @@ Set-Location ..
 
 请在隔离环境用符合条件的测试账号验证完整往返。先用 `verify` 检查定时任务成功且原数据完整，再用 `active` 验证归档、回访、断网重试、D1 故障下的备份恢复及注销清理。不要修改真实用户的活跃时间。测试应包含接近 10 MB 的图文题库和 2,000 题的完整续练记录。关注 Edge Function 的耗时、内存、调用量、文件流量与 D1 的读写量和总容量。
 
-运维人员可在 SQL 编辑器查看汇总，无需输出用户信息。
+### 监控容量与积压
+
+定时任务在 UTC 分钟数为 5 的倍数时采集一次汇总。可在 Supabase 的 `quiz-archive` 函数日志搜索 `quiz_archive_health`，关注警告级别的记录。监控异常会记录 `unavailable`，归档、恢复和清理仍可继续。日志不包含账号、文件名或密钥。需要外部通知时，另行配置告警接收端。
+
+| 指标 | 触发警告的条件 |
+| --- | --- |
+| PostgreSQL、Storage | 数据库达到 400 MB 或文件达到 800 MB |
+| 冷数据估算 | 按加密副本大小估算的 Base64 载荷合计达到 350 MB |
+| 等待恢复 | 同时达到 10 个账号 |
+| 任务积压 | 有归档或恢复任务逾期 5 分钟，或清理任务逾期 10 分钟 |
+| 备份缺失 | 任一归档中已切换到冷存储的账号缺少备用对象 |
+
+冷数据估算包含等待清理的备份，不含索引、空闲页及部分写入。请在 Cloudflare 控制台逐库核对实际容量。发现缺失备份时先暂停新归档，保留 D1 中的对应版本。日志长时间没有新记录时检查定时任务。运维人员也可在 SQL 编辑器直接查看汇总。
 
 ```sql
+select public.quiz_archive_health();
 select state, count(*) from private_security.lifecycle group by state;
 select count(*) as pending_files from private_security.file_cleanup;
 select count(*) as pending_archives from private_security.archive_cleanup;
