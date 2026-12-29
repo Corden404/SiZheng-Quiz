@@ -1513,14 +1513,17 @@
           </div>
         </section>
       </div>
-      <p v-if="library.busy" role="status" class="text-sm mt-4">正在处理，请稍候…</p>
+      <p v-if="library.busy && !library.opening" role="status" class="text-sm mt-4">正在处理，请稍候…</p>
       <p v-if="library.error && library.emailVerified" role="alert" class="text-sm mt-4 text-rose-600 dark:text-rose-300">{{ library.error }}</p>
       <p v-if="library.emailVerified && !library.busy && !library.list.length && !library.preview" class="text-center text-sm my-7 text-slate-500 dark:text-slate-300">导入第一份题库，开始自己的练习。</p>
       <article v-for="b in library.list" :key="b.id" class="mt-5 border-t pt-4 border-slate-200 dark:border-slate-600">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0"><h3 class="font-bold break-words">{{ b.title }}</h3>
             <p class="text-xs mt-1 text-slate-500 dark:text-slate-300">{{ b.count }} 题 · {{ banks.size(b.bytes) }}</p></div>
-          <button class="bank-primary flex-none" :disabled="library.busy" @click="banks.manage('read', b)">选择题库</button>
+          <button class="bank-primary flex-none flex items-center gap-1.5" :disabled="library.busy" @click="banks.manage('read', b)">
+            <template v-if="library.opening === b.id"><span class="bank-spinner" aria-hidden="true"></span>加载中</template>
+            <template v-else>选择题库</template>
+          </button>
         </div>
         <form v-if="library.editing===b.id" class="bank-rename" @submit.prevent="banks.manage('rename',b)">
           <input aria-label="新题库名称" required maxlength="80" class="bank-input" v-model="library.rename" :disabled="library.busy">
@@ -1575,6 +1578,9 @@
     </dialog>
 
     <!-- 1. 设置页面 (Setup Page - Redesigned) -->
+    <div v-cloak v-if="library.opening && !bankDialog?.open" role="status" class="bank-loading">
+      <div><span class="bank-spinner" aria-hidden="true"></span>正在加载题库…</div>
+    </div>
     <div v-cloak v-if="status === 'setup'" :inert="isAuthTransitioning || !!library.opening" class="study-home">
       <!-- 科目切换 Tab -->
       <div class="flex justify-center mb-6 subject-tabs">
@@ -1585,7 +1591,7 @@
             :class="currentSubject === tab.id ? 'bg-white dark:bg-slate-700 shadow-sm text-brand-600 dark:text-brand-400 font-extrabold' : 'text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium'"
             class="flex items-center justify-center flex-auto sm:flex-none max-w-[50%] sm:max-w-[16rem] min-h-11 px-2 sm:px-6 py-2.5 rounded-xl transition-colors text-sm sm:text-base whitespace-nowrap">
             <span class="truncate">{{ tab.title }}</span>
-            <span v-if="library.opening === tab.id || bankState[tab.id] === 'loading'" class="ml-1">· 加载中</span>
+            <span v-if="library.opening === tab.id || bankState[tab.id] === 'loading'" class="bank-spinner ml-2" aria-label="加载中"></span>
             <span v-else-if="bankState[tab.id] === 'failed'" class="ml-1">· 重试</span>
             <span v-else-if="sessionViews[tab.id]?.snapshot && currentSubject !== tab.id"
               aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>

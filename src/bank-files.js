@@ -100,14 +100,14 @@
   }
   function view(book, id) {
     const urls = new Map();
+    const types = new Map(book.images.map(image => [image.path, image.type]));
     const questions = book.questions.map((q, i) => {
       const images = {};
       for (const [slot, image] of Object.entries(q.media)) {
         if (!urls.has(image.path)) {
-          const source = book.images.find((v) => v.path === image.path);
           urls.set(
             image.path,
-            URL.createObjectURL(new Blob([book.files.get(image.path)], { type: source.type })),
+            URL.createObjectURL(new Blob([book.files.get(image.path)], { type: types.get(image.path) })),
           );
         }
         images[slot] = { src: urls.get(image.path), alt: image.alt };

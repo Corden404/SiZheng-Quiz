@@ -22,6 +22,7 @@ test("only complete sets of picture options with matching placeholders use two c
 
 function fixture() {
   const ids = new Set(["official"]), calls = [], removed = [];
+  const opened = [];
   const account = { owner: "a", state: "active", banks: [], bank_email_verified: true };
   const client = {
     auth: {
@@ -42,14 +43,87 @@ function fixture() {
   const library = Library.create({
     Vue,
     client: () => client,
-    owner: () => "a",
+    owner: () => account.owner,
     ids,
+    open: (bank, questions) => opened.push({ bank, questions }),
+    leave() {},
     discard: (id) => removed.push(id),
     toast() {},
     storage: { removeItem: (k) => removed.push(k) },
   });
-  return { library, account, ids, calls, removed, client };
+  return { library, account, ids, calls, removed, client, opened };
 }
+
+function sampleBank(id, title) {
+  const icon = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" width="5" height="5"><circle r="1"/></svg>');
+  const { data } = F.pack([{ type: "判断", question_content: title, answer: "正确", 题干图: "media/a.svg" }],
+    new Map([["media/a.svg", icon]]));
+  const hash = require("node:crypto").createHash("sha384").update(data).digest("base64");
+  return { row: { id, title, hash, count: 1, bytes: data.length }, data };
+}
+
+test("switching back reuses validated content, rebuilds image URLs and respects catalog changes", async () => {
+  const { library, account, client, opened } = fixture();
+  const a = sampleBank("a1", "甲"), b = sampleBank("b1", "乙");
+  account.banks = [a.row, b.row];
+  let reads = 0;
+  client.functions.invoke = async (_, { body }) => {
+    reads++;
+    return { data: new Blob([body.id === a.row.id ? a.data : b.data]) };
+  };
+  await library.account("a", new AbortController().signal);
+  const first = library.manage("read", a.row);
+  assert.equal(library.state.opening, a.row.id);
+  await first;
+  await library.manage("read", b.row);
+  account.banks = [{ ...a.row, title: "改名" }, b.row];
+  await library.refresh();
+  await library.manage("read", account.banks[0]);
+  assert.equal(reads, 2);
+  assert.equal(library.state.selected.title, "改名");
+  assert.notEqual(opened[0].questions[0].images.题干.src, opened[2].questions[0].images.题干.src);
+  account.banks = [b.row];
+  await library.refresh();
+  assert.equal(library.state.selected, null);
+  account.banks = [a.row, b.row];
+  await library.refresh();
+  await library.manage("read", a.row);
+  assert.equal(reads, 3);
+  account.banks = [{ ...a.row, hash: "different" }];
+  await library.refresh();
+  assert.equal(library.state.selected, null);
+  await library.manage("read", account.banks[0]);
+  assert.match(library.state.error, /校验失败/);
+  assert.equal(library.state.opening, null);
+  assert.equal(reads, 4);
+  library.reset();
+});
+
+test("discard cached books and late reads on logout, even if the next catalog matches", async () => {
+  const { library, account, client, opened } = fixture();
+  const a = sampleBank("a1", "甲"), b = sampleBank("b1", "乙");
+  account.banks = [a.row, b.row];
+  const signal = new AbortController().signal;
+  await library.account("a", signal);
+  let finish;
+  client.functions.invoke = async (_, { body }) => body.id === a.row.id
+    ? { data: new Blob([a.data]) } : new Promise(resolve => { finish = resolve; });
+  await library.manage("read", a.row);
+  const pending = library.manage("read", b.row);
+  library.reset();
+  account.owner = "b";
+  await library.account("b", signal);
+  finish({ data: new Blob([b.data]) });
+  await pending;
+  client.functions.invoke = async () => ({ error: new Error("offline") });
+  for (const bank of account.banks) {
+    await library.manage("read", bank);
+    assert.match(library.state.error, /失败/);
+  }
+  assert.equal(opened.length, 1);
+  assert.equal(library.state.selected, null);
+  assert.equal(library.state.busy, false);
+});
 
 test("no mail on sign-up or preview, explicit verification and server approval before upload", async (t) => {
   const { library, account, calls } = fixture();
@@ -175,8 +249,16 @@ test("coalesce restore requests, reject mismatched identities, clear removed pri
   assert.deepEqual([...ids], ["official"]);
   assert.deepEqual(removed, [id, QuizSession.key("a", id), StudyRecords.filterKey("a", id)]);
 });
-test("upload uses the validated data, includes current owner, and clears preview", async () => {
-  const { library, calls } = fixture();
+test("upload sends the current owner, clears preview and reuses the server-confirmed book", async () => {
+  const { library, calls, account, client, opened } = fixture();
+  client.functions.invoke = async (name, opts) => {
+    calls.push({ name, opts });
+    const offset = 2 + new DataView(opts.body).getUint16(0);
+    const data = new Uint8Array(opts.body, offset);
+    const hash = require("node:crypto").createHash("sha384").update(data).digest("base64");
+    account.banks = [{ id: "a1", title: "题库", count: 1, bytes: data.length, hash }];
+    return { data: { id: "a1" } };
+  };
   await library.account("a", new AbortController().signal);
   const csv = "题号,题型,题干,答案\nq1,判断,正确吗,正确";
   await library.select({ target: { files: [new File([csv], "题库.csv")] } });
@@ -189,6 +271,10 @@ test("upload uses the validated data, includes current owner, and clears preview
   const start = 2 + new DataView(body).getUint16(0);
   assert.equal(F.unpack(new Uint8Array(body, start)).questions[0].type, "判断题");
   assert.equal(library.state.preview, null);
+  await library.manage("read", account.banks[0]);
+  assert.equal(calls.length, 1);
+  assert.equal(opened[0].questions[0].question_content, "正确吗");
+  library.reset();
 });
 
 test("manual retry, cancellation and timeout resume only the current account check", async () => {

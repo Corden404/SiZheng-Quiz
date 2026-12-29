@@ -32,6 +32,11 @@
     });
   }
 
+  async function bookHash(bytes) {
+    const digest = await crypto.subtle.digest("SHA-384", bytes);
+    return btoa(String.fromCharCode(...new Uint8Array(digest)));
+  }
+
   function create({ Vue, client, owner, ids, storage, open, leave, discard, toast }) {
     const builtins = new Set(ids);
     const state = Vue.reactive({
@@ -61,6 +66,12 @@
     });
     const dialog = Vue.ref(null);
     let active, pending, preview, epoch = 0, tenant = null, lastWake = 0;
+    // Account-local, memory only. Keep parsed books, never a live quiz, object
+    // URLs or a second copy of the packed upload. The catalog is capped at 10 MB.
+    const books = new Map();
+    function remember(bank, { questions, images, files }) {
+      books.set(bank.id, { hash: bank.hash, book: { questions, images, files } });
+    }
     let cooldown;
     const current = (version) => version === epoch && tenant && tenant === owner();
     const used = Vue.computed(() => state.list.reduce((sum, b) => sum + b.bytes, 0));
@@ -84,6 +95,9 @@
       });
     }
     function install(rows) {
+      for (const [id, entry] of books) {
+        if (!rows.some(b => b.id === id && b.hash === entry.hash)) books.delete(id);
+      }
       state.list = rows;
       ids.clear();
       for (const id of builtins) ids.add(id);
@@ -127,6 +141,7 @@
       state.checks = 0;
       epoch++;
       tenant = null;
+      books.clear();
       lastWake = 0;
       dialog.value?.close();
       state.busy = false;
@@ -157,6 +172,7 @@
         client().functions.invoke("quiz-archive", { body: {} }).catch(() => {});
       }
       if (data.state === "active") {
+        if (tenant && tenant !== user) reset();
         tenant = user;
         setVerification(data);
         install(data.banks);
@@ -215,7 +231,14 @@
       setVerification(data);
       install(data.banks);
       for (const b of removed) forget(b);
-      if (state.selected) state.selected = state.list.find((r) => r.id === state.selected.id);
+      if (state.selected) {
+        const latest = state.list.find((r) => r.id === state.selected.id);
+        if (latest?.hash === state.selected.hash) state.selected = latest;
+        else {
+          leave();
+          release();
+        }
+      }
     }
     function show() {
       state.error = "";
@@ -344,10 +367,18 @@
         new DataView(body.buffer).setUint16(0, name.length);
         body.set(name, 2);
         body.set(pending.data, 2 + name.length);
-        await request(body.buffer, version);
+        const saved = await request(body.buffer, version);
         if (!current(version)) return;
+        const book = pending;
         closePreview();
         await refresh(version);
+        if (!current(version)) return;
+        const bank = state.list.find(b => b.id === saved?.id);
+        if (bank && root.crypto?.subtle) {
+          // Reuse the parsed upload only when the server catalog confirms it.
+          const hash = await bookHash(book.data).catch(() => null);
+          if (current(version) && hash && hash === bank.hash) remember(bank, book);
+        }
         if (current(version)) toast("已导入我的题库", "success");
       });
     }
@@ -358,29 +389,31 @@
     }
     function manage(action, b) {
       return run(async (version) => {
-        if (action === "read") state.opening = b.id;
-        const data = await request({
-          action: action === "export" ? "read" : action,
-          id: b.id,
-          title: state.rename.trim(),
-        }, version);
-        if (!current(version)) return;
         if (action === "read" || action === "export") {
-          const bytes = await data.arrayBuffer();
-          const hash = btoa(
-            String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-384", bytes))),
-          );
-          if (!current(version)) return;
-          if (hash !== b.hash) throw Error("文件校验失败，请重试");
-          const book = BankFormat.unpack(new Uint8Array(bytes));
+          const entry = books.get(b.id);
+          let book = entry?.hash === b.hash ? entry?.book : null;
+          if (!book) {
+            if (action === "read") state.opening = b.id;
+            const data = await request({ action: "read", id: b.id }, version);
+            const bytes = await data.arrayBuffer();
+            const hash = await bookHash(bytes);
+            if (!current(version)) return;
+            if (hash !== b.hash) throw Error("文件校验失败，请重试");
+            book = BankFormat.unpack(new Uint8Array(bytes));
+            remember(b, book);
+          }
           if (action === "export") return BankFiles.save(book, b.title);
+          const next = BankFiles.view(book, b.id);
           release();
-          active = BankFiles.view(book, b.id);
+          active = next;
           state.selected = b;
           open(b, active.questions);
           if (dialog.value?.open) dialog.value.close();
           return;
         }
+        await request({ action, id: b.id, title: state.rename.trim() }, version);
+        if (!current(version)) return;
+        if (action === "delete") books.delete(b.id);
         state.editing = state.removing = null;
         await refresh(version);
       });

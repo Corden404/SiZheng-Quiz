@@ -291,6 +291,23 @@ body:has(.resume-dialog[open]) {overflow:hidden}
 
 body:has(.bank-dialog[open],.image-viewer[open]) {overflow:hidden}
 .bank-dialog {overscroll-behavior:contain;scrollbar-width:thin}
+.bank-loading {
+  display:grid;place-items:center;position:fixed;inset:0;z-index:90;
+  background:#0a19212b;pointer-events:none;
+}
+.bank-loading>div {
+  display:flex;align-items:center;gap:12px;border-radius:16px;padding:16px 24px;
+  color:var(--ink);font-size:15px;font-weight:600;background:var(--paper);box-shadow:0 8px 36px #0b152a26;
+}
+.bank-spinner {
+  display:inline-block;flex:none;width:1em;height:1em;border-radius:50%;
+  border:2px solid currentColor;border-right-color:transparent;
+}
+.bank-loading .bank-spinner {color:var(--pine);font-size:22px;border-width:3px}
+@media(prefers-reduced-motion:no-preference) {
+  .bank-spinner {animation:bank-spin .75s linear infinite}
+}
+@keyframes bank-spin {to {transform:rotate(1turn)}}
 .bank-dialog button:focus-visible {outline:2px solid var(--pine);outline-offset:2px}
 .bank-import {color:var(--ink);background:var(--wash)}
 .bank-import h3,.bank-copy {color:var(--pine)}
