@@ -12,7 +12,13 @@ function authDialog(resetPasswordForEmail) {
     authMode: ref("login"), authForm: ref({ email: "me@example.org", password: "old" }),
     authError: ref(""), authLoading: ref(false), recoverySeconds: ref(0), recoverySent: ref(false),
     supabaseClient: { auth: { resetPasswordForEmail } }, URL,
-    window: { location: { origin: "https://scau-test.top" } },
+    window: {
+      location: { origin: "https://maogai-quiz-tool.14w23y.workers.dev" },
+      APP_CONFIG: {
+        emailRedirectTo: "https://scau-test.top/",
+        passwordRedirectTo: "https://scau-test.top/reset-password",
+      },
+    },
     Date: { now: () => ctx.now }, now: 0, setTimeout, clearTimeout,
     setInterval(fn) { ctx.tick = fn; }, clearInterval() {}, recoveryTimer: null,
   };
@@ -48,6 +54,7 @@ test("registration uses only password signup and schedules an in-app notice for 
   dialog.showAuth = { value: true };
   const requests = [];
   dialog.supabaseClient.auth.signUp = async (body) => {
+    assert.equal(body.options.emailRedirectTo, "https://scau-test.top/");
     requests.push(body.email);
     return { data: { session: { user: { id: "new" } } } };
   };

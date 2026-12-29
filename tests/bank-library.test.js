@@ -127,8 +127,9 @@ test("discard cached books and late reads on logout, even if the next catalog ma
 
 test("no mail on sign-up or preview, explicit verification and server approval before upload", async (t) => {
   const { library, account, calls } = fixture();
-  global.location = { origin: "https://quiz.example.test" };
-  t.after(() => { library.reset(); delete global.location; });
+  global.location = { origin: "https://alternate.example.test" };
+  global.APP_CONFIG = { emailRedirectTo: "https://quiz.example.test/" };
+  t.after(() => { library.reset(); delete global.location; delete global.APP_CONFIG; });
   delete account.bank_email_verified;
   await library.account("a", new AbortController().signal);
   const csv = "题号,题型,题干,答案\nq1,判断,正确吗,正确";

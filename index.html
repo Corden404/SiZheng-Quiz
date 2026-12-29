@@ -3427,7 +3427,7 @@
             try {
               const { error } = await Promise.race([
                 supabaseClient.auth.resetPasswordForEmail(authForm.value.email.trim(), {
-                  redirectTo: new URL("/reset-password", window.location.origin).href,
+                  redirectTo: window.APP_CONFIG.passwordRedirectTo,
                 }),
                 new Promise((_, reject) => {
                   timeout = setTimeout(() => reject(new Error("timeout")), 15000);
@@ -3475,7 +3475,7 @@
                 const { data, error } = await supabaseClient.auth.signUp({
                   email: authForm.value.email,
                   password: authForm.value.password,
-                  options: { emailRedirectTo: window.location.origin + "/" },
+                  options: { emailRedirectTo: window.APP_CONFIG.emailRedirectTo },
                 });
                 if (error) throw error;
                 if (data.session?.user) {

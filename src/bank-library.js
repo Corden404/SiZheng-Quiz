@@ -283,7 +283,7 @@
         }
         const result = await auth.signInWithOtp({
           email: data.user.email,
-          options: { shouldCreateUser: false, emailRedirectTo: root.location.origin + "/" },
+          options: { shouldCreateUser: false, emailRedirectTo: root.APP_CONFIG.emailRedirectTo },
         });
         if (!current(version)) return;
         if (result.error && result.error.status !== 429) {

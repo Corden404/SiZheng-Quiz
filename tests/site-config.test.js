@@ -30,6 +30,21 @@ test("only an explicit main build receives the production configuration", () => 
   }
 });
 
+test("production email links use the primary site while test links stay on the test host", () => {
+  for (const origin of [live, "https://www.scau-test.top", "https://maogai-quiz-tool.14w23y.workers.dev"]) {
+    const config = at(main.script, origin);
+    assert.equal(config.emailRedirectTo, live + "/");
+    assert.equal(config.passwordRedirectTo, live + "/reset-password");
+  }
+  for (const origin of [branch, "http://localhost:8080"]) {
+    const config = at(testSite.script, origin);
+    assert.equal(config.emailRedirectTo, origin + "/");
+    assert.equal(config.passwordRedirectTo, origin + "/reset-password");
+    assert.equal(at(main.script, origin).emailRedirectTo, undefined);
+    assert.equal(at(main.script, origin).passwordRedirectTo, undefined);
+  }
+});
+
 test("build, host and public project must agree before enabling login and recovery", () => {
   assert.equal(at(main.script, live).SUPABASE_URL, main.SUPABASE_URL);
   for (const origin of [branch, "https://1234abcd-maogai-quiz-tool.14w23y.workers.dev",
