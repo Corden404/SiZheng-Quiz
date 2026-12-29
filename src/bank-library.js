@@ -1,23 +1,39 @@
 // The library supplies banks to the existing question, grading and session engine.
 (function (root) {
-  // Only pass a row number and fixed guidance to the clipboard. Browser and
-  // decoder errors can contain filenames or fragments of a private document.
-  function repairPrompt(message) {
-    if (!message) return "";
-    const row = message.match(/^第 \d+ (?:题(?:(?:题干|[A-F]|解析)图)?|行)/)?.[0];
-    const focus = [
-      [/10 MB|字节|过大/, "文件超出容量，请去重并压缩图片，检查解压后的总大小，保留全部题目。"],
-      [/2000 题/, "检查题量，每个文件应有 1 至 2000 题，必要时按章节分成独立文件。"],
-      [/图片|附件|图缺少|SVG|media\/|解压|文件名/, "检查压缩包结构、图片路径和真实格式，补齐原图并移除多余文件。"],
-      [/缺少答案/, "这道题缺少答案，请重新匹配原题和答案页。若原资料没有答案，先问我，不要猜。"],
-      [/答案|选项/, "请对照原题核对答案、选项和题型，缺少依据时先问我，不要猜。"],
-      [/题号重复/, "请重新分配全库唯一的题号，保留所有原题。"],
-      [/题型|题干|字段/, "检查六种题型、必填字段、题干和字段长度。"],
-      [/JSON|题表|CSV|列名|引号/, "检查 UTF-8 编码和题表格式，确保 JSON 是完整数组，没有额外说明或截断。"],
-    ].find(([pattern]) => pattern.test(message))?.[1] || "请检查文件是否完整、可读并符合导入格式。";
-    return "上次生成的题库未通过「思政刷题助手」导入检查。" +
-      (row ? "请重点检查生成文件的" + row + "。" : "") + focus +
-      "请按之前的转换要求对照原资料修复整份题库，复查所有题目和配图，重新交付完整的可导入成品。不要只给修改片段或让我手动处理。";
+  // Only fixed descriptions and the numeric position may reach the UI or
+  // clipboard. Parser errors may contain a filename, a URL or question text.
+  function describeImport(message = "") {
+    message = String(message).replace(/图缺少附件 [\s\S]*/, "图缺少附件");
+    const row = message.match(/^第 \d{1,6} (?:题(?:(?:题干|[A-F]|解析)图)?|行)/)?.[0]
+      .replace(/(题干|解析)图$/, "的$1").replace(/([A-F])图$/, "的选项 $1 ");
+    const rules = [
+      [/最多创建 10 个题库/, "已有 10 个题库，请先删除不需要的题库。", null],
+      [/所有私人题库合计/, "个人题库的剩余空间不足，请先腾出空间。", null],
+      [/10 MB|解压后过大|题库过大/, "题库超过 10 MB。", "请压缩并去重图片，确保解压后的题库不超过 10 MB。"],
+      [/2000 题/, "每个题库需要包含 1 到 2,000 道题。", "请核对题量，超过上限时按章节拆分。"],
+      [/缺少答案/, "缺少答案。", "请重新匹配原题和参考答案，原资料缺失时先问我。"],
+      [/题干为空/, "缺少题干。", "请补齐题干或题干图片。"],
+      [/题号重复/, "题号重复。", "请给每道题分配唯一的题号，保留所有原题。"],
+      [/非选择题无需/, "这道题不应包含选项。", "请核对题型和选项的对应关系。"],
+      [/正确或错误/, "判断题的答案应为“正确”或“错误”。", "请按判断题的要求整理答案。"],
+      [/答案和选项/, "答案与选项不匹配。", "请核对选项字母、答案及单选或多选的题型。"],
+      [/选项/, "选项不完整。", "请从 A 起按顺序补齐选项，至少两项，最多六项。"],
+      [/题型无效/, "题型无法识别。", "请按照转换提示词中的六种题型重新分类。"],
+      [/字段过长/, "部分文字过长或包含无法识别的字符。", "请检查各项文字的长度和特殊字符。"],
+      [/图缺少附件/, "缺少配图。", "请检查图片路径，并把所有引用的原图一起打包。"],
+      [/图片尺寸|1600 万像素/, "图片尺寸不符合要求。", "请将图片调整至每张不超过 1600 万像素。"],
+      [/文件格式不支持/, "请上传 AI 整理好的题库文件。", "请将原资料转换为可导入的题库，有图时请打包交付。"],
+      [/图片|附件|SVG|media\/|文件名/, "配图或压缩包内容不符合要求。", "请检查图片路径、实际格式和压缩包结构，移除多余文件。"],
+      [/一个 ZIP/, "请一次只上传一个压缩包。", null],
+      [/CSV|列数|列名|引号/, "题表缺失或排版不正确。", "请确保只有一份完整题表，每道题都有题型、题干和答案。"],
+      [/JSON|字段|题目格式/, "题库内容不完整或格式不正确。", "请生成完整、可直接导入的 JSON 数组，去掉额外说明和代码框。"],
+    ];
+    const [, summary, suggestion] = rules.find(([pattern]) => pattern.test(message)) ||
+      [null, "无法读取这份题库，请检查文件是否完整。", "请检查题表、图片和压缩包能否完整打开。"];
+    const reason = (row || "") + summary;
+    const repair = suggestion ? "上次生成的题库未通过导入检查。" + reason + suggestion +
+      "请对照原资料修复整份题库并复查，按之前的转换要求重新交付可直接导入的完整题库。不要猜答案或让我手动修改。" : "";
+    return { reason, repair };
   }
 
   function isImageOnlyChoice(question) {
@@ -50,6 +66,7 @@
       pasteOpen: false,
       pasteText: "",
       importError: "",
+      repairText: "",
       repairStatus: "",
       selected: null,
       zoom: null,
@@ -104,7 +121,14 @@
       for (const b of rows) for (let i = 1; i <= b.count; i++) ids.add(b.id + ":" + i);
     }
     function clearImportError() {
-      state.importError = state.repairStatus = "";
+      state.importError = state.repairText = state.repairStatus = "";
+    }
+    function reportImportError(message) {
+      const issue = describeImport(message);
+      state.importError = issue.reason;
+      state.repairText = issue.repair;
+      state.repairStatus = "";
+      Vue.nextTick(() => dialog.value?.querySelector("[data-bank-error]")?.scrollIntoView({ block: "nearest" }));
     }
     function closePreview() {
       clearImportError();
@@ -292,7 +316,7 @@
       const version = epoch;
       const key = repair ? "repairStatus" : "copyStatus";
       const visible = () => current(version) && dialog.value?.open &&
-        (!repair || text === repairPrompt(state.importError));
+        (!repair || text === state.repairText);
       try {
         await root.navigator.clipboard.writeText(text);
         if (visible()) state[key] = "copied";
@@ -320,16 +344,20 @@
         clearImportError();
         let book;
         try {
+          if (list.some(file => !/\.(csv|json|zip|png|jpe?g|webp|svg)$/i.test(file.name))) {
+            throw Error("文件格式不支持");
+          }
           book = await BankFiles.read(list);
           if (!current(version)) return;
           BankFormat.quota(state.list, book.data.length);
+          preview = BankFiles.view(book, "preview");
         } catch (e) {
-          if (current(version)) state.importError = e.message || "文件无法读取，请检查后重试。";
+          if (current(version)) reportImportError(e?.message);
           return;
         }
-        closePreview();
+        state.pasteText = state.copyStatus = "";
+        state.pasteOpen = false;
         pending = book;
-        preview = BankFiles.view(book, "preview");
         const illustrated = [], plain = [];
         preview.questions.forEach((q, i) => {
           (Object.keys(q.images).length ? illustrated : plain).push(i);
@@ -367,7 +395,19 @@
         new DataView(body.buffer).setUint16(0, name.length);
         body.set(name, 2);
         body.set(pending.data, 2 + name.length);
-        const saved = await request(body.buffer, version);
+        let saved;
+        try {
+          saved = await request(body.buffer, version);
+        } catch (error) {
+          if (!current(version)) return;
+          if (/^(题库或附件格式有误|题库过大|单个题库不能超过 10 MB)$/.test(error.message)) {
+            closePreview();
+            reportImportError(error.message);
+            return;
+          }
+          if (/^(请先验证当前邮箱|请登录后再试|登录已失效|登录账号已变更|题库名称须|站点存储接近上限|同一份题库已导入|题库数量或总容量已达上限)/.test(error.message)) throw error;
+          throw Error("暂时无法上传，请检查网络后重试。");
+        }
         if (!current(version)) return;
         const book = pending;
         closePreview();
@@ -429,8 +469,8 @@
       show,
       get prompt() { return root.BankPrompt; },
       copyPrompt: () => copyText(root.BankPrompt),
-      get repairPrompt() { return repairPrompt(state.importError); },
-      copyRepairPrompt: () => copyText(repairPrompt(state.importError), true),
+      get repairPrompt() { return state.repairText; },
+      copyRepairPrompt: () => copyText(state.repairText, true),
       clearImportError,
       togglePaste,
       previewPaste,

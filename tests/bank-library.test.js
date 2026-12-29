@@ -223,13 +223,38 @@ test("file repair hints identify missing images without copying filenames or raw
   row.media = { 题干: { path: "media/私人图.png" } };
   await select();
   assert.equal(library.state.preview, null);
+  assert.equal(library.state.importError, "第 1 题的题干缺少配图。");
   assert.match(library.repairPrompt, /第 1 题.*图片路径/);
   assert.doesNotMatch(library.repairPrompt, /私人题干|高数复习|私人图/);
-  library.state.importError = "Decoder error at owner@example.test";
-  assert.doesNotMatch(library.repairPrompt, /Decoder|owner/);
+  const broken = { name: "私人题目.json", size: 20, arrayBuffer: async () => { throw Error("Decoder error at owner@example.test"); } };
+  await library.select({ target: { files: [broken] } });
+  assert.match(library.state.importError, /无法读取/);
+  assert.doesNotMatch(library.state.importError + library.repairPrompt, /Decoder|owner|私人/);
   library.closePreview();
   assert.equal(library.repairPrompt, "");
   assert.equal(calls.length, 0);
+});
+
+test("import failures show plain language and keep AI repair separate from account limits", async () => {
+  const { library, account } = fixture();
+  await library.account("a", new AbortController().signal);
+  library.togglePaste();
+  library.state.pasteText = "not json with personal details";
+  await library.previewPaste();
+  assert.match(library.state.importError, /题库内容不完整/);
+  assert.doesNotMatch(library.state.importError, /JSON|数组|字段|personal/);
+  assert.match(library.repairPrompt, /完整.*JSON/);
+  const row = { type: "单选", question_content: "用户隐私", options: { A: "a", B: "b" }, answer: "C" };
+  library.state.pasteText = JSON.stringify([row]);
+  await library.previewPaste();
+  assert.match(library.state.importError, /第 1 题答案与选项不匹配/);
+  assert.doesNotMatch(library.repairPrompt, /用户隐私/);
+  account.banks = [{ id: "b1", count: 1, bytes: 10000000 }];
+  await library.refresh();
+  library.state.pasteText = JSON.stringify([{ ...row, answer: "A" }]);
+  await library.previewPaste();
+  assert.match(library.state.importError, /剩余空间不足/);
+  assert.equal(library.repairPrompt, "");
 });
 
 test("coalesce restore requests, reject mismatched identities, clear removed private IDs", async () => {
