@@ -1054,12 +1054,12 @@
       </div>
     </div>
 
-    <aside v-cloak v-if="currentUser || storageWarning"
+    <aside v-cloak v-if="storageWarning || (currentUser && (syncLabels[syncState] || Object.keys(noteConflicts).length))"
       class="mb-3 text-xs text-slate-600 dark:text-slate-300">
       <div class="flex flex-wrap gap-2 items-center justify-end" role="status">
         <span v-if="storageWarning" class="text-rose-700 dark:text-rose-300">本机存储异常，未同步的更改可能只在本页保留。请先复制重要笔记。</span>
         <button v-if="storageWarning" @click="retryStorage" class="py-1 px-2 underline font-bold">重试本机保存</button>
-        <span v-if="currentUser">{{ syncLabels[syncState] }}</span>
+        <span v-if="currentUser && syncLabels[syncState]">{{ syncLabels[syncState] }}</span>
         <button v-if="currentUser && syncState === 'offline'" @click="restoreCloudProgress"
           class="py-1 px-2 underline font-bold">重试同步</button>
       </div>
@@ -2763,7 +2763,7 @@
           const storageWarning = ref(false);
           const syncLabels = {
             pending: "等待同步", syncing: "正在同步", offline: "暂时无法同步，将自动重试",
-            synced: "错题、标记和笔记已同步", conflict: "有笔记需要确认",
+            conflict: "有笔记需要确认",
           };
           const showAuth = ref(false);
           const authMode = ref("login");

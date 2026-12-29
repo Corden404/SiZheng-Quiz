@@ -43,6 +43,21 @@ async function guest(disk, nextChapter = "第一章") {
   return { ui, scope, render: () => renderToString(Vue.createSSRApp({ template, setup: () => ui })) };
 }
 
+test("the status area stays hidden after sync and still offers retry and storage warnings", async t => {
+  const { ui, scope } = await guest({ getItem: () => null, setItem() {}, removeItem() {} });
+  t.after(() => scope.stop());
+  const start = html.indexOf("<aside v-cloak");
+  const template = html.slice(start, html.indexOf("</aside>", start) + 8);
+  const render = (syncState, storageWarning = false) => renderToString(Vue.createSSRApp({
+    template, setup: () => ({ ...ui, currentUser: { id: "owner" }, syncState, storageWarning }),
+  }));
+  assert.doesNotMatch(await render("synced"), /<aside/);
+  assert.match(await render("offline"), /重试同步/);
+  const warning = await render("synced", true);
+  assert.match(warning, /重试本机保存/);
+  assert.doesNotMatch(warning, /已同步/);
+});
+
 test("imported banks are direct subject choices between the built-ins and follow the account catalog", async t => {
   const { ui, scope, render } = await guest({ getItem: () => null, setItem() {}, removeItem() {} });
   t.after(() => { ui.currentUser.value = null; scope.stop(); });
