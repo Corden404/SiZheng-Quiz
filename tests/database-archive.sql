@@ -1,6 +1,7 @@
 begin;
 insert into auth.users(id,email,created_at) values ('12345678-1234-4123-8123-123456789012','archive@example.test',now()-interval '200 days');
 select set_config('request.jwt.claims','{"sub":"12345678-1234-4123-8123-123456789012"}',true);
+insert into private_security.bank_email_access(user_id,verified_at) values(auth.uid(),now());
 
 do $test$
 declare

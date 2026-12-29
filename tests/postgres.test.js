@@ -16,9 +16,12 @@ test("database contracts on a fresh Supabase-shaped database", async (t) => {
     create table storage.objects (bucket_id text, name text, metadata jsonb);
     create table auth.users (
       id uuid primary key, email text, created_at timestamptz, updated_at timestamptz,
-      last_sign_in_at timestamptz
+      last_sign_in_at timestamptz, email_confirmed_at timestamptz, confirmation_sent_at timestamptz, phone text
     );
     create table auth.sessions (user_id uuid, updated_at timestamptz);
+    create function auth.jwt() returns jsonb language sql as $$
+      select nullif(current_setting('request.jwt.claims',true),'')::jsonb
+    $$;
     create function auth.uid() returns uuid language sql as $$
       select (nullif(current_setting('request.jwt.claims', true),'')::jsonb->>'sub')::uuid
     $$;

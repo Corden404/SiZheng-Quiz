@@ -3,6 +3,7 @@ insert into auth.users(id,email,created_at,updated_at) values
 ('00000000-0000-0000-0000-000000000001','one@example.test',now(),now()),
 ('00000000-0000-0000-0000-000000000002','two@example.test',now(),now());
 select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-000000000001"}',true);
+insert into private_security.bank_email_access(user_id,verified_at) values(auth.uid(),now());
 select public.manage_private_bank(auth.uid(),'reserve','b'||repeat('1',32),
   jsonb_build_object('hash',repeat('a',64),'bytes',10000000,'title','题库','count',2000));
 select public.manage_private_bank(auth.uid(),'publish','b'||repeat('1',32));
