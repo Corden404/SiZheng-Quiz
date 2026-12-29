@@ -772,6 +772,15 @@
     .bank-primary { background:#087453;color:white;border-radius:.75rem;padding:.6rem 1rem;font-size:.875rem;font-weight:700; }
     .bank-primary:disabled {opacity:.55}
     .bank-input {background:transparent;border-radius:.625rem;border:1px solid #94a3b8;min-width:0;width:100%;padding:.55rem .7rem;margin:.25rem 0}
+    .quiz-notice {
+      position:fixed; top:max(env(safe-area-inset-top),1rem); left:50%; transform:translateX(-50%);
+      width:min(24rem,calc(100vw - 2rem)); z-index:250;
+      box-shadow:0 14px 35px rgb(15 23 42 / .14),0 2px 6px rgb(15 23 42 / .06);
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      .notice-enter-active,.notice-leave-active {transition:opacity .18s ease,transform .18s ease}
+      .notice-enter-from,.notice-leave-to {opacity:0;transform:translate(-50%,-.5rem)}
+    }
     .quiz-media {display:block;max-height:18rem;max-width:100%;object-fit:contain;cursor:zoom-in;background:white;border-radius:.75rem;margin-top:.65rem}
   </style>
 </head>
@@ -892,19 +901,23 @@
 
   <div id="app" class="max-w-7xl mx-auto p-4">
     <!-- 全局 Toast 提示 -->
-    <div v-cloak v-if="toastInfo.show"
-      class="fixed top-16 left-1/2 transform -translate-x-1/2 transition-all duration-300 pointer-events-none"
-      style="z-index: 250;">
-      <div :class="{
-        'bg-red-500/90 text-white': toastInfo.type === 'error',
-        'bg-brand-600/90 text-white': toastInfo.type === 'info',
-        'bg-emerald-500/90 text-white': toastInfo.type === 'success',
-        'bg-amber-500/90 text-white': toastInfo.type === 'warning'
-      }"
-        class="px-6 py-3 rounded-2xl shadow-2xl font-bold flex items-center gap-2 max-w-sm whitespace-pre-wrap text-center backdrop-blur-sm">
-        <span>{{ toastInfo.message }}</span>
+    <transition name="notice">
+      <div v-cloak v-if="toastInfo.show" :role="toastInfo.type==='error'?'alert':'status'" aria-atomic="true"
+        class="quiz-notice flex items-center gap-3 rounded-2xl border border-slate-200 bg-white py-3 pl-4 pr-2 dark:bg-surface-800 dark:border-slate-700">
+        <span class="grid place-items-center rounded-full h-9 w-9 flex-none"
+          :class="toastInfo.type==='error'?'bg-rose-100 text-rose-700':toastInfo.type==='warning'?'bg-amber-100 text-amber-800':'bg-emerald-100 text-emerald-800'">
+          <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4">
+            <path :d="toastInfo.type==='success'?'M5 12l4 4L19 6':toastInfo.type==='info'?'M12 6h.01M12 11v7':'M12 5v9M12 18h.01'"/>
+          </svg>
+        </span>
+        <div class="flex-1 min-w-0 text-sm leading-6 break-words">
+          <strong class="block">{{ toastInfo.message }}</strong>
+          <p v-if="toastInfo.detail" class="text-slate-600 dark:text-slate-300">{{ toastInfo.detail }}</p>
+        </div>
+        <button aria-label="关闭提示" class="rounded-xl h-9 w-9 flex-none text-slate-500 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 text-xl"
+          @click="toastInfo.show=false">×</button>
       </div>
-    </div>
+    </transition>
 
     <!-- 全局加载指示器 -->
     <div v-if="isGlobalLoading"
@@ -1216,6 +1229,9 @@
           <p v-if="authMode === 'forgot'" class="text-sm leading-relaxed text-gray-600 dark:text-gray-300">
             输入注册邮箱，获取密码重置链接。
           </p>
+          <p v-if="authMode === 'register'" class="text-sm leading-6 text-slate-600 dark:text-slate-300">
+            注册后即可刷题、同步进度。上传私人题库时再验证邮箱。
+          </p>
           <div>
             <label for="auth-email" class="block text-sm text-gray-600 dark:text-gray-300 mb-1 font-bold">邮箱</label>
             <input id="auth-email" type="email" v-model.trim="authForm.email" autocomplete="email" required
@@ -1296,7 +1312,8 @@
         <div class="space-y-6">
           <div class="bg-gray-50 dark:bg-gray-700/50 p-4 rounded-lg">
             <div class="text-sm text-gray-500 dark:text-gray-400 mb-1">当前登录账号:</div>
-            <div class="font-bold text-gray-800 dark:text-gray-200">{{ currentUser?.email }}</div>
+            <div class="font-bold break-all text-gray-800 dark:text-gray-200">{{ currentUser?.email }}</div>
+            <p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{{ library.emailVerified ? '邮箱已验证' : '尚未验证邮箱 · 可在「我的题库」中验证' }}</p>
             <button v-if="!isDeletingAccount" @click="openAuthModal('forgot', currentUser.email)"
               class="mt-3 text-sm font-bold text-brand-700 dark:text-brand-300 hover:underline">通过邮箱重置密码</button>
           </div>
@@ -1375,9 +1392,33 @@
         <span>{{ library.list.length }} / 10 个题库</span><span>{{ banks.size(bankUsed) }} / 10 MB</span>
       </div>
       <div class="h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-600"><div class="bg-brand-500 h-full" :style="{width: bankUsed/100000+'%'}"></div></div>
+      <div v-if="!library.emailVerified" class="mt-5 rounded-2xl border border-slate-200 dark:border-slate-600 p-4 text-sm leading-6">
+        <div class="flex gap-3 items-center">
+          <span aria-hidden="true" class="grid place-items-center rounded-xl h-10 w-10 flex-none bg-emerald-100 text-emerald-800">
+            <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round">
+              <rect x="2" y="4" width="20" height="16" rx="3"/><path d="m3 6 9 7 9-7"/>
+            </svg>
+          </span>
+          <div class="min-w-0" role="status">
+            <h3 class="font-bold text-base">{{ library.verificationSent ? '请查收验证邮件' : '验证邮箱后即可上传' }}</h3>
+            <p class="break-all text-xs leading-5 text-slate-600 dark:text-slate-300">{{ currentUser?.email }}</p>
+          </div>
+        </div>
+        <p class="my-3 text-slate-600 dark:text-slate-300">{{ library.verificationSent
+          ? '点击邮件中的登录链接，再回到这里刷新状态。没有收到？请检查垃圾邮件。'
+          : '可以先在本机预览题目。验证后，就能把题库存到账号里。' }}</p>
+        <div class="flex items-center flex-wrap gap-x-4 gap-y-1">
+          <button class="bank-primary" :disabled="library.busy || library.resendSeconds>0" @click="banks.sendVerification">
+            {{ library.resendSeconds ? library.resendSeconds+' 秒后可重发' : library.verificationSent ? '重新发送' : '发送验证邮件' }}
+          </button>
+          <button class="py-2 text-brand-700 dark:text-brand-300 font-bold" :disabled="library.busy" @click="banks.checkVerification">刷新状态</button>
+        </div>
+      </div>
+      <p v-else role="status" class="mt-4 text-sm font-bold text-brand-700 dark:text-brand-300">✓ 邮箱已验证</p>
+      <p v-if="library.error && !library.emailVerified" role="alert" class="text-sm mt-3 text-rose-600 dark:text-rose-300">{{ library.error }}</p>
       <div class="rounded-2xl p-4 bg-brand-50 dark:bg-surface-900 mt-5">
         <div class="flex flex-wrap justify-between gap-2 items-center">
-          <button class="bank-primary flex-none whitespace-nowrap" :disabled="library.busy || library.list.length>=10" @click="$refs.bankFile.click()">＋ 导入题库</button>
+          <button class="bank-primary flex-none whitespace-nowrap" :disabled="library.busy || library.list.length>=10" @click="$refs.bankFile.click()">{{ library.emailVerified ? '＋ 导入题库' : '选择文件预览' }}</button>
           <input ref="bankFile" type="file" hidden multiple accept=".csv,.json,.zip,.jpg,.jpeg,.png,.webp,.svg" @change="banks.select">
           <div class="flex flex-wrap justify-end gap-x-3 font-bold text-sm text-brand-800 dark:text-brand-300">
             <button aria-label="下载 CSV 模板" @click="banks.template('csv')">CSV 模板 ↓</button>
@@ -1409,14 +1450,15 @@
             <figure v-for="(image,k) in q.images" :key="k">{{ k }}图<img class="max-h-32" :alt="image.alt" :src="image.src"></figure>
           </details>
           <div class="flex items-center gap-4 mt-3">
-            <button class="bank-primary" :disabled="!library.title.trim() || library.busy" @click="banks.upload">确认导入</button>
+            <button v-if="library.emailVerified" class="bank-primary" :disabled="!library.title.trim() || library.busy" @click="banks.upload">确认导入</button>
+            <button v-else class="bank-primary" @click="bankDialog.scrollTop=0">去验证邮箱</button>
             <button :disabled="library.busy" @click="banks.closePreview">取消</button>
           </div>
         </section>
       </div>
       <p v-if="library.busy" role="status" class="text-sm mt-4">正在处理，请稍候…</p>
-      <p v-if="library.error" role="alert" class="text-sm mt-4 text-rose-600 dark:text-rose-300">{{ library.error }}</p>
-      <p v-if="!library.busy && !library.list.length && !library.preview" class="text-center text-sm my-7 text-slate-500 dark:text-slate-300">导入第一份题库，开始自己的练习。</p>
+      <p v-if="library.error && library.emailVerified" role="alert" class="text-sm mt-4 text-rose-600 dark:text-rose-300">{{ library.error }}</p>
+      <p v-if="library.emailVerified && !library.busy && !library.list.length && !library.preview" class="text-center text-sm my-7 text-slate-500 dark:text-slate-300">导入第一份题库，开始自己的练习。</p>
       <article v-for="b in library.list" :key="b.id" class="mt-5 border-t pt-4 border-slate-200 dark:border-slate-600">
         <div class="flex items-center justify-between gap-3">
           <div class="min-w-0"><h3 class="font-bold break-words">{{ b.title }}</h3>
@@ -2392,6 +2434,8 @@
       window.addEventListener("unhandledrejection", () => _showGlobalError("操作失败，请重试。"));
 
       const localStorage = QuizBoot.storage();
+      // The URL is only a hint for presentation. Only prepare_account grants upload access.
+      let emailReturn = /(?:^#|&)type=(magiclink|email|signup)(?:&|$)/.test(window.location?.hash || "");
       let supabaseClient = null;
       const accountReady = QuizBoot.account.then(loaded => {
         const config = window.APP_CONFIG;
@@ -2590,13 +2634,14 @@
           // --- 全局 Toast 提示 ---
           const toastInfo = ref({ show: false, message: '', type: 'info' });
           let toastTimeout = null;
-          const showToast = (message, type = 'info') => {
-            toastInfo.value = { show: true, message, type };
+          const showToast = (message, type = 'info', detail = '') => {
+            toastInfo.value = { show: true, message, type, detail };
             if (toastTimeout) clearTimeout(toastTimeout);
             toastTimeout = setTimeout(() => {
               toastInfo.value.show = false;
-            }, 3000);
+            }, detail ? 5000 : 3000);
           };
+          onUnmounted(() => clearTimeout(toastTimeout));
 
           const toggleDarkMode = () => {
             isDark.value = !isDark.value;
@@ -2637,6 +2682,13 @@
 
           // --- 0. 账号与认证状态 ---
           const currentUser = ref(null);
+          const signupOwner = ref(null);
+          watch([signupOwner, currentUser], ([pending, user]) => {
+            if (pending && pending === user?.id) {
+              signupOwner.value = null;
+              showToast("注册成功", "success", "已自动登录，可以开始刷题了。");
+            }
+          });
           const userProgress = ref(createEmptyProgress());
           const isAuthTransitioning = ref(false);
           let authTransitionVersion = 0;
@@ -2735,6 +2787,11 @@
                   library.loading="";
                   library.restoring=false;
                   library.checks=0;
+                  if (emailReturn) {
+                    emailReturn=false;
+                    if (library.emailVerified) showToast("邮箱已验证", "success", "可以在「我的题库」中上传题库了。");
+                    else showToast("已登录", "info", "请在「我的题库」中查看验证状态。");
+                  }
                   return applyAuthSession(session);
                 }
                 library.restoring=true;
@@ -2780,7 +2837,7 @@
             }
 
             if (!data) {
-              alert("题库加载失败，请确保对应的数据文件存在");
+              showToast("题库加载失败，请稍后重试。", "error");
               isGlobalLoading.value = false;
               return;
             }
@@ -3000,9 +3057,13 @@
             client.auth.onAuthStateChange((_event, session) => {
               clearTimeout(sessionChange);
               const nextUser = session?.user || null;
+              if (!nextUser) signupOwner.value = null;
               pendingSession = null;
               if ((nextUser?.id || null) === (currentUser.value?.id || null) && !library.loading && !isAuthTransitioning.value) {
                 currentUser.value = nextUser;
+                if (nextUser && _event === "SIGNED_IN" && bankDialog.value?.open) {
+                  sessionChange = setTimeout(() => banks.refresh(), 0);
+                }
                 return;
               }
               if (!currentUser.value && nextUser && status.value !== "setup" && !showAuth.value) {
@@ -3106,14 +3167,20 @@
                   options: { emailRedirectTo: window.location.origin + "/" },
                 });
                 if (error) throw error;
-                alert(data.session ? "注册成功！系统已自动为您登录。" : "请查看注册邮箱，完成验证后再登录。");
+                if (data.session?.user) {
+                  signupOwner.value = data.session.user.id;
+                } else {
+                  showToast("请查收邮件", "info", "当前站点需要先确认邮箱才能登录。");
+                }
               }
               showAuth.value = false;
               authForm.value.password = "";
             } catch (error) {
               console.error("Auth error:", error);
               // 提供人性化的中文错误提示
-              if (error.message.includes("Invalid login credentials")) {
+              if (error.code === "email_not_confirmed") {
+                authError.value = "这个账号注册时需要验证，请打开之前的确认邮件，或使用「忘记密码？」。";
+              } else if (error.message.includes("Invalid login credentials")) {
                 authError.value = "邮箱或密码错误";
               } else if (error.message.includes("already registered")) {
                 authError.value = "该邮箱已被注册，请直接登录";
@@ -3159,7 +3226,7 @@
               studyLog.close();
               StudyRecords.clear(localStorage, deletedUserId);
               stopAccount();
-              alert("账号已注销，私人文件和归档清理已安排。");
+              showToast("账号已注销", "success", "私人文件和归档已加入清理队列。");
               showAccountModal.value = false;
               cancelDelete();
               await supabaseClient.auth.signOut({ scope: "local" }).catch(() => {});
@@ -4784,7 +4851,7 @@
 
           const toggleLike = async (note) => {
             if (!currentUser.value || !supabaseClient) {
-              alert("请先登录再进行点赞操作！");
+              showToast("登录后即可点赞。", "info");
               return;
             }
 

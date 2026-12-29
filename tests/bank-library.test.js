@@ -9,8 +9,12 @@ global.StudyRecords = require("../src/study-records.js");
 
 function fixture() {
   const ids = new Set(["official"]), calls = [], removed = [];
-  const account = { owner: "a", state: "active", banks: [] };
+  const account = { owner: "a", state: "active", banks: [], bank_email_verified: true };
   const client = {
+    auth: {
+      getUser: async () => ({ data: { user: { id: "a", email: "owner@example.test" } } }),
+      signInWithOtp: async (opts) => { calls.push({ name: "mail", opts }); return {}; },
+    },
     rpc: () => ({
       abortSignal: async () => ({ data: account }),
       then: (resolve) => resolve({ data: account }),
@@ -31,8 +35,47 @@ function fixture() {
     toast() {},
     storage: { removeItem: (k) => removed.push(k) },
   });
-  return { library, account, ids, calls, removed };
+  return { library, account, ids, calls, removed, client };
 }
+
+test("no mail on sign-up or preview, explicit verification and server approval before upload", async (t) => {
+  const { library, account, calls } = fixture();
+  global.location = { origin: "https://quiz.example.test" };
+  t.after(() => { library.reset(); delete global.location; });
+  delete account.bank_email_verified;
+  await library.account("a", new AbortController().signal);
+  const csv = "题号,题型,题干,答案\nq1,判断,正确吗,正确";
+  await library.select({ target: { files: [new File([csv], "题库.csv")] } });
+  await library.upload();
+  assert.match(library.state.error, /验证/);
+  assert.equal(calls.length, 0);
+  await Promise.all([library.sendVerification(), library.sendVerification()]);
+  await library.sendVerification();
+  assert.deepEqual(calls, [{ name: "mail", opts: {
+    email: "owner@example.test", options: { shouldCreateUser: false, emailRedirectTo: "https://quiz.example.test/" },
+  } }]);
+  assert.equal(library.state.emailVerified, false);
+  await library.checkVerification();
+  assert.match(library.state.error, /尚未验证/);
+  account.bank_email_verified = true;
+  await library.checkVerification();
+  assert.equal(library.state.resendSeconds, 0);
+  assert.equal(library.state.preview.count, 1);
+  await library.upload();
+  assert.equal(calls[1].name, "quiz-bank");
+  library.reset();
+  assert.equal(library.state.emailVerified, false);
+});
+
+test("a late account lookup cannot send mail after logout", async () => {
+  const { library, account, calls } = fixture();
+  account.bank_email_verified = false;
+  await library.account("a", new AbortController().signal);
+  const pending = library.sendVerification();
+  library.reset();
+  await pending;
+  assert.equal(calls.length, 0);
+});
 
 test("coalesce restore requests, reject mismatched identities, clear removed private IDs", async () => {
   const { library, account, calls, ids, removed } = fixture();

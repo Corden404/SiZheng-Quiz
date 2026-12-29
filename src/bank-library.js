@@ -14,12 +14,16 @@
       restoring: false,
       waiting: false,
       checks: 0,
+      emailVerified: false,
+      verificationSent: false,
+      resendSeconds: 0,
       editing: null,
       rename: "",
       removing: null,
     });
     const dialog = Vue.ref(null);
     let active, pending, preview, epoch = 0, tenant = null, lastWake = 0;
+    let cooldown;
     const current = (version) => version === epoch && tenant && tenant === owner();
     const used = Vue.computed(() => state.list.reduce((sum, b) => sum + b.bytes, 0));
     let retry;
@@ -71,6 +75,9 @@
     }
     function reset() {
       retry?.();
+      clearInterval(cooldown);
+      state.emailVerified = state.verificationSent = false;
+      state.resendSeconds = 0;
       state.restoring = false;
       state.checks = 0;
       epoch++;
@@ -83,6 +90,14 @@
       closePreview();
       release();
       install([]);
+    }
+    function setVerification(data) {
+      state.emailVerified = data.bank_email_verified === true;
+      if (state.emailVerified) {
+        clearInterval(cooldown);
+        state.verificationSent = false;
+        state.resendSeconds = 0;
+      }
     }
     async function account(user, signal) {
       const { data, error } = await client().rpc("prepare_account").abortSignal(signal);
@@ -97,6 +112,7 @@
       }
       if (data.state === "active") {
         tenant = user;
+        setVerification(data);
         install(data.banks);
       }
       return data.state;
@@ -109,6 +125,7 @@
       });
       if (!current(version)) throw Error("登录已变更");
       if (error) {
+        if (error.context?.status === 403) state.emailVerified = false;
         const info = await error.context?.json?.().catch(() => null);
         throw Error(info?.message || "题库操作失败，请稍后再试");
       }
@@ -143,6 +160,7 @@
         throw Error("暂时无法刷新，请稍后重试");
       }
       const removed = state.list.filter((b) => !data.banks.some((r) => r.id === b.id));
+      setVerification(data);
       install(data.banks);
       for (const b of removed) forget(b);
       if (state.selected) state.selected = state.list.find((r) => r.id === state.selected.id);
@@ -152,6 +170,41 @@
       state.removing = state.editing = null;
       dialog.value.showModal();
       return run(refresh);
+    }
+    function sendVerification() {
+      if (state.emailVerified || state.resendSeconds) return;
+      return run(async (version) => {
+        const auth = client().auth;
+        const { data, error } = await auth.getUser();
+        if (!current(version)) return;
+        if (error || data?.user?.id !== tenant || !data.user.email) {
+          throw Error("无法确认当前邮箱，请重新登录。");
+        }
+        const result = await auth.signInWithOtp({
+          email: data.user.email,
+          options: { shouldCreateUser: false, emailRedirectTo: root.location.origin + "/" },
+        });
+        if (!current(version)) return;
+        if (result.error && result.error.status !== 429) {
+          throw Error("验证邮件发送失败，请稍后再试或联系站点管理员。");
+        }
+        const deadline = Date.now() + 60000;
+        state.resendSeconds = 60;
+        cooldown = setInterval(() => {
+          state.resendSeconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+          if (!state.resendSeconds) clearInterval(cooldown);
+        }, 1000);
+        if (result.error) throw Error("邮件发送次数已达上限，请稍后再试。");
+        state.verificationSent = true;
+      });
+    }
+    function checkVerification() {
+      return run(async (version) => {
+        await refresh(version);
+        if (current(version) && !state.emailVerified) {
+          throw Error("尚未验证。请先点击邮件里的链接，再回来刷新。");
+        }
+      });
     }
     function select(event) {
       const list = [...event.target.files];
@@ -191,6 +244,7 @@
     }
     function upload() {
       return run(async (version) => {
+        if (!state.emailVerified) throw Error("请先验证当前邮箱，再上传私人题库。");
         const name = new TextEncoder().encode(state.title.trim());
         if (!name.length || !pending) throw Error("请输入题库名称");
         BankFormat.quota(state.list, pending.data.length);
@@ -242,6 +296,8 @@
       waitForRetry,
       retry: () => retry?.(),
       show,
+      sendVerification,
+      checkVerification,
       select,
       upload,
       manage,

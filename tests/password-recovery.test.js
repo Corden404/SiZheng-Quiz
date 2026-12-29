@@ -40,6 +40,26 @@ test("request only uses the email, targets the deployed recovery route and preve
   assert.equal(calls.length, 2);
 });
 
+test("registration uses only password signup and schedules an in-app notice for the new session", async () => {
+  const dialog = authDialog();
+  dialog.authMode.value = "register";
+  dialog.authForm.value.password = "example-123";
+  dialog.signupOwner = { value: null };
+  dialog.showAuth = { value: true };
+  const requests = [];
+  dialog.supabaseClient.auth.signUp = async (body) => {
+    requests.push(body.email);
+    return { data: { session: { user: { id: "new" } } } };
+  };
+  await dialog.submit();
+  assert.deepEqual(requests, ["me@example.org"]);
+  assert.equal(dialog.signupOwner.value, "new");
+  assert.equal(dialog.showAuth.value, false);
+  assert.equal(dialog.authForm.value.password, "");
+  assert.equal(dialog.authError.value, "");
+  assert.doesNotMatch(home, /^\s*(?:window\.)?alert\(/m);
+});
+
 test("unknown email is indistinguishable from success, rate limits and network errors are recoverable", async () => {
   const unknown = authDialog(async () => ({ error: { code: "user_not_found" } }));
   await unknown.submit();

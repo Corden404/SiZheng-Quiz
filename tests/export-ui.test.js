@@ -57,7 +57,8 @@ test("export shows a clear toast when no questions are selected", () => {
 });
 
 test("toast appears above modal overlays", () => {
-  assert.match(html, /toastInfo\.show[\s\S]{0,240}style="z-index: 250;"/);
+  assert.match(html, /toastInfo\.show[\s\S]{0,240}class="quiz-notice /);
+  assert.match(html, /\.quiz-notice\s*\{[^}]*z-index:\s*250;/);
   assert.match(html, /showExportModal[\s\S]{0,180}z-\[200\]/);
 });
 
