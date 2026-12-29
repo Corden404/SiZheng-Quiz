@@ -65,4 +65,49 @@ begin
     or not exists(select from private_security.archive_cleanup where generation=cold)
   then raise exception 'deletion did not invalidate old generation'; end if;
 end $test$;
+
+-- An incomplete upload must leave source rows intact. A failed restore must
+-- keep the existing generation, reject late writers and allow eventual deletion.
+do $test$
+declare
+  u uuid:=auth.uid(); job jsonb; data jsonb; cold uuid; token uuid;
+  info jsonb:='{"blocks":1,"digest":"test","key":"v1"}';
+begin
+  insert into auth.users(id,email) values (u,'retry@example.test');
+  perform public.sync_quiz_session(u,'maogai',0,gen_random_uuid(),null);
+  update private_security.lifecycle set last_active_at=now()-interval '91 days' where user_id=u;
+  job:=public.claim_quiz_archive(null,true);
+  cold:=(job->>'id')::uuid; token:=(job->>'lease')::uuid;
+  if not public.finish_quiz_archive(u,cold,token,'retry')
+    or public.finish_quiz_archive(u,cold,token,'archive',info)
+    or not exists(select from private_security.quiz_sessions where user_id=u)
+    or public.claim_quiz_archive(null,true) is not null then
+    raise exception 'partial archive improperly committed or retried immediately';
+  end if;
+  update private_security.lifecycle set retry_at=now() where user_id=u;
+  job:=public.claim_quiz_archive(null,true);
+  if cold=(job->>'id')::uuid or not exists(select from private_security.archive_cleanup where generation=cold)
+    then raise exception 'failed generation retained'; end if;
+  cold:=(job->>'id')::uuid; data:=job->'doc';
+  if not public.finish_quiz_archive(u,cold,(job->>'lease')::uuid,'archive',info)
+    then raise exception 'archive retry failed'; end if;
+  perform public.prepare_account();
+  job:=public.claim_quiz_archive(u,false);
+  token:=(job->>'lease')::uuid;
+  if not public.finish_quiz_archive(u,cold,token,'retry')
+    or public.finish_quiz_archive(u,cold,token,'restore',data)
+    or exists(select from private_security.quiz_sessions where user_id=u)
+    or public.prepare_account()->>'state'<>'restoring' then
+    raise exception 'failed restore exposed a partial session';
+  end if;
+  update private_security.lifecycle set retry_at=now() where user_id=u;
+  job:=public.claim_quiz_archive(u,false);
+  if (job->>'id')::uuid is distinct from cold or (job->>'lease')::uuid=token
+    then raise exception 'restore lost its source or reused its lease'; end if;
+  delete from auth.users where id=u;
+  if public.finish_quiz_archive(u,cold,(job->>'lease')::uuid,'restore',data)
+    or not exists(select from private_security.archive_cleanup where generation=cold)
+    or exists(select from private_security.quiz_sessions where user_id=u)
+    then raise exception 'restore resurrected a deleted user'; end if;
+end $test$;
 rollback;
