@@ -296,12 +296,11 @@ body:has(.profile-panel[open]) {overflow:hidden}
 .profile-list:not(:empty) {padding:7px 0}
 .profile-list:not(:empty)+.profile-list {border-top:1px solid var(--hairline)}
 .profile-list>* {width:100%;height:44px;padding:0 10px;font-size:14px;font-weight:550;border-radius:10px}
-.profile-list svg {color:var(--secondary)}
 .profile-list>*::after {
   content:"";width:7px;height:7px;margin-left:auto;margin-right:4px;
   border-right:1.5px solid var(--secondary);border-top:1.5px solid var(--secondary);transform:rotate(45deg);opacity:.75;
 }
-.profile-list a::after {transform:rotate(0)}
+.profile-list a::after {content:"↗";transform:none;border:none;font-size:15px;height:auto;width:auto}
 .profile-list>*:hover,.profile-trigger:hover,.profile-close:hover {color:var(--pine);background:var(--wash)}
 .profile-logout {
   width:100%;justify-content:center;height:44px;margin-top:8px;border-radius:12px;
@@ -328,6 +327,54 @@ body:has(.profile-panel[open]) {overflow:hidden}
   #app {padding-inline:10px}
   #app .nav-title-text {font-size:14px}
   #app .glass-nav>div:first-child>span:first-child {display:none}
+}
+
+/* Inline SVGs use the same outlines in the filters and during practice. */
+.quiz-icon {
+  flex:none;width:20px;height:20px;fill:none;stroke:currentColor;
+  stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;
+}
+.brand-icon {display:grid;place-items:center;width:30px;height:30px;background:#0b956e;color:white;border-radius:10px}
+.nav-export-button .quiz-icon {width:18px;height:18px}
+.nav-tools [title="切换深色模式"] {color:var(--secondary)}
+.bank-copy .quiz-icon {width:16px;height:16px}
+.icon-card .quiz-icon {width:24px;height:24px}
+#guide-type .icon-card[aria-pressed=true]>div,#guide-mode input:checked+.icon-card>div {background:#09986e}
+#guide-type .icon-card[aria-pressed=false]>div,#guide-mode input:not(:checked)+.icon-card>div {color:var(--secondary)}
+.tone-green {--icon-day:#087b5a;--icon-night:#5bdfb4;--accent-ink:#30c290}
+.tone-blue {--icon-day:#2464c4;--icon-night:#91baff;--accent-ink:#528cff}
+.tone-rose {--icon-day:#ce3b57;--icon-night:#ff91a3;--accent-ink:#ff6682}
+.tone-orange {--icon-day:#d25218;--icon-night:#ffae74;--accent-ink:#ff8137}
+.tone-amber {--icon-day:#ae6905;--icon-night:#ffce65;--accent-ink:#ffb31b}
+.tone-cyan {--icon-day:#087998;--icon-night:#69d8eb;--accent-ink:#2bb2d1}
+.tone-violet {--icon-day:#7251c7;--icon-night:#c2a7ff;--accent-ink:#9970fa}
+.tone-pink {--icon-day:#bd387d;--icon-night:#ffa4d5;--accent-ink:#f061aa}
+:is(.profile-icon,.profile-shortcuts button,.tag-icon,.quiz-icon)[class*="tone-"] {
+  color:var(--icon-day);background-color:color-mix(in srgb,var(--accent-ink) 15%,var(--paper));
+}
+.dark :is(.profile-icon,.profile-shortcuts button,.tag-icon,.quiz-icon)[class*="tone-"] {
+  color:var(--icon-night);background-color:color-mix(in srgb,var(--accent-ink) 19%,var(--paper));
+}
+.profile-shortcuts .quiz-icon {width:22px;height:22px}
+.profile-icon {
+  display:grid;place-items:center;width:30px;height:30px;border-radius:10px;flex:none;margin-left:-6px;margin-right:-4px;
+}
+.profile-icon .quiz-icon {width:18px;height:18px;color:inherit}
+.tag-icon {position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:12px}
+[aria-pressed=true]>.tag-icon::after {
+  content:"";position:absolute;bottom:-3px;right:-3px;width:14px;height:14px;
+  background:var(--pine);border-radius:50%;box-shadow:0 0 0 2px var(--paper);
+}
+[aria-pressed=true]>.tag-icon::before {
+  content:"";position:absolute;bottom:2px;right:0;width:8px;height:5px;transform:rotate(-45deg);
+  border-left:1.7px solid var(--paper);border-bottom:1.7px solid var(--paper);z-index:1;
+}
+.quiz-page-shell .quiz-icon[class*="tone-"] {width:100%;height:100%;padding:6px;border-radius:50%}
+@media(max-width:639px) {
+  .tag-icon {width:36px;height:36px;border-radius:9px}
+  .icon-card .quiz-icon {width:22px;height:22px}
+  .brand-icon {width:26px;height:26px;border-radius:8px}
+  .brand-icon .quiz-icon {width:18px;height:18px}
 }
 
 body:has(.bank-dialog[open],.image-viewer[open]) {overflow:hidden}

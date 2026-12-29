@@ -33,13 +33,26 @@ test("shows four vertical setup cards side by side on desktop", () => {
   assert.match(html, /<span class="text-brand-500 font-extrabold">3\.<\/span> 刷题顺序/);
 });
 
+test("inline icon references and dynamic filter choices have matching SVG symbols", () => {
+  const names = [...html.matchAll(/<symbol id="qi-([a-z]+)"/g)].map(match => match[1]);
+  const symbols = new Set(names);
+  assert.equal(names.length, symbols.size);
+  const refs = [...html.matchAll(/#qi-([a-z]+)|icon:\s*["']([a-z]+)["']|\["[^"]+题", "([a-z]+)"\]/g)];
+  for (const [, literal, option, type] of refs) {
+    const name = literal || option || type;
+    assert.ok(symbols.has(name), "Missing icon " + name);
+  }
+  assert.match(html, /<use :href="'#qi-' \+ tag.icon"/);
+  assert.match(html, /<use :href="'#qi-' \+ getTypeIcon\(t\)"/);
+});
+
 test("renders a fourth mandatory multi-select question tag section", () => {
   assert.match(
     html,
     /<div id="guide-question-tags"\s+class="section-card bg-white/,
   );
   assert.match(html, /<span class="text-brand-500 font-extrabold">4\.<\/span> 题目标签/);
-  assert.match(html, /\{ value: "global_mistake", label: "全网易错", icon: "🔥" \}/);
+  assert.match(html, /\{ value: "global_mistake", label: "全网易错", icon: "fire", tone: "orange" \}/);
   assert.match(html, /v-for="tag in questionTagOptions"/);
   assert.match(html, /@click="toggleQuestionFilterTag\(tag\.value\)"/);
   assert.match(html, /selectedQuestionTags\.includes\(tag\.value\)/);
