@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const Vue = require("vue");
 const Library = require("../src/bank-library.js");
 const F = require("../supabase/functions/_shared/bank-format.js");
+const prompt = require("../src/bank-prompt.js");
 require("../src/bank-files.js");
 global.QuizSession = require("../src/quiz-session.js");
 global.StudyRecords = require("../src/study-records.js");
@@ -74,6 +75,52 @@ test("a late account lookup cannot send mail after logout", async () => {
   const pending = library.sendVerification();
   library.reset();
   await pending;
+  assert.equal(calls.length, 0);
+});
+
+test("pasted questions stay local pending confirmation and share the normal upload validation", async () => {
+  const { library, calls, account } = fixture();
+  account.bank_email_verified = false;
+  await library.account("a", new AbortController().signal);
+  library.togglePaste();
+  const { state } = library;
+  state.pasteText = '[{"题型":"判断","题干":"私人草稿"}]';
+  await library.previewPaste();
+  assert.match(state.pasteError, /第 1 题.*缺少答案/);
+  assert.match(state.pasteText, /私人草稿/);
+  assert.ok(!library.prompt.includes("私人草稿"));
+  state.pasteText = prompt.slice(prompt.lastIndexOf("\n[") + 1);
+  await library.previewPaste();
+  assert.equal(state.pasteText, "");
+  assert.equal(state.preview.count, 6);
+  assert.equal(state.pasteError, "");
+  assert.equal(state.pasteOpen, false);
+  await library.upload();
+  assert.equal(calls.length, 0);
+  account.bank_email_verified = true;
+  await library.checkVerification();
+  await library.upload();
+  assert.deepEqual(calls.map((c) => c.name), ["quiz-bank"]);
+  const { body } = calls[0].opts;
+  const offset = 2 + new DataView(body).getUint16(0);
+  assert.equal(F.unpack(new Uint8Array(body, offset)).questions.length, 6);
+});
+
+test("dialog close and account changes remove unsubmitted JSON and ignore late parsing", async () => {
+  const { library, calls } = fixture();
+  await library.account("a", new AbortController().signal);
+  library.togglePaste();
+  library.state.pasteText = "private draft";
+  library.closePreview();
+  assert.equal(library.state.pasteText, "");
+  library.togglePaste();
+  library.state.pasteText = prompt.slice(prompt.lastIndexOf("\n[") + 1);
+  const pending = library.previewPaste();
+  library.reset();
+  await pending;
+  assert.equal(library.state.pasteText, "");
+  assert.equal(library.state.preview, null);
+  assert.equal(library.state.pasteError, "");
   assert.equal(calls.length, 0);
 });
 

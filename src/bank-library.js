@@ -8,6 +8,11 @@
       error: "",
       title: "",
       preview: null,
+      promptOpen: false,
+      copyStatus: "",
+      pasteOpen: false,
+      pasteText: "",
+      pasteError: "",
       selected: null,
       zoom: null,
       loading: "",
@@ -52,6 +57,8 @@
       for (const b of rows) for (let i = 1; i <= b.count; i++) ids.add(b.id + ":" + i);
     }
     function closePreview() {
+      state.pasteText = state.pasteError = state.copyStatus = "";
+      state.pasteOpen = state.promptOpen = false;
       preview?.close();
       preview = pending = null;
       state.preview = null;
@@ -210,11 +217,43 @@
       const list = [...event.target.files];
       event.target.value = "";
       if (!list.length) return;
+      state.pasteError = "";
+      return previewFiles(list);
+    }
+    async function copyPrompt() {
+      const version = epoch;
+      try {
+        await root.navigator.clipboard.writeText(root.BankPrompt);
+        if (current(version) && dialog.value?.open) state.copyStatus = "copied";
+      } catch {
+        if (!current(version) || !dialog.value?.open) return;
+        state.copyStatus = "manual";
+        state.promptOpen = true;
+        await Vue.nextTick();
+        if (current(version)) dialog.value?.querySelector("[data-bank-prompt]")?.select();
+      }
+    }
+    function togglePaste() {
+      state.pasteOpen = !state.pasteOpen;
+      state.pasteText = state.pasteError = state.error = "";
+      if (state.pasteOpen) Vue.nextTick(() => dialog.value?.querySelector("[data-bank-paste]")?.focus());
+    }
+    async function previewPaste() {
+      if (!state.pasteText.trim() || state.busy) return;
+      const version = epoch;
+      state.pasteError = "";
+      await previewFiles([new File([state.pasteText], "我的题库.json", { type: "application/json" })]);
+      if (current(version) && state.pasteOpen && state.error) {
+        state.pasteError = state.error;
+        state.error = "";
+      }
+    }
+    function previewFiles(list) {
       return run(async (version) => {
-        closePreview();
         const book = await BankFiles.read(list);
         if (!current(version)) return;
         BankFormat.quota(state.list, book.data.length);
+        closePreview();
         pending = book;
         preview = BankFiles.view(book, "preview");
         const illustrated = [], plain = [];
@@ -240,6 +279,8 @@
           images: book.images.length,
         };
         previewPage(1);
+        await Vue.nextTick();
+        if (current(version)) dialog.value?.querySelector("[data-bank-preview]")?.scrollIntoView({ block: "nearest" });
       });
     }
     function upload() {
@@ -296,6 +337,10 @@
       waitForRetry,
       retry: () => retry?.(),
       show,
+      get prompt() { return root.BankPrompt; },
+      copyPrompt,
+      togglePaste,
+      previewPaste,
       sendVerification,
       checkVerification,
       select,

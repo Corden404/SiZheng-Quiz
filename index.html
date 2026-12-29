@@ -1416,21 +1416,61 @@
       </div>
       <p v-else role="status" class="mt-4 text-sm font-bold text-brand-700 dark:text-brand-300">✓ 邮箱已验证</p>
       <p v-if="library.error && !library.emailVerified" role="alert" class="text-sm mt-3 text-rose-600 dark:text-rose-300">{{ library.error }}</p>
-      <div class="rounded-2xl p-4 bg-brand-50 dark:bg-surface-900 mt-5">
+      <div v-if="!library.preview" class="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm leading-6 dark:border-indigo-400/25 dark:bg-indigo-950/30">
+        <div class="flex items-center gap-2 font-bold text-indigo-900 dark:text-indigo-200">
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round">
+            <path d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4Z"/><path d="M19 1v7m-3.5-3.5h7M20 17v5m-2.5-2.5h5"/>
+          </svg>
+          <h3 class="text-base">用 AI 整理题库</h3>
+        </div>
+        <p class="mt-2 text-slate-700 dark:text-slate-200">把提示词和原题、答案一起发给你常用的 AI。拿到 JSON 文件后，回来选文件预览，也可以直接粘贴。</p>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3">
+          <button class="flex items-center gap-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-3 py-2" @click="banks.copyPrompt">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none">
+              <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/>
+            </svg>
+            {{ library.copyStatus==='copied' ? '已复制提示词' : '复制提示词' }}
+          </button>
+          <button class="py-2 text-indigo-800 dark:text-indigo-200 font-bold" :aria-expanded="library.promptOpen" aria-controls="bank-prompt"
+            @click="library.promptOpen=!library.promptOpen">{{ library.promptOpen ? '收起提示词' : '查看提示词' }}</button>
+        </div>
+        <p v-if="library.copyStatus" role="status" class="mt-2 text-indigo-800 dark:text-indigo-200">
+          {{ library.copyStatus==='copied' ? '已复制。请粘贴到 AI 对话中，并附上原题和答案。' : '浏览器未能自动复制，请手动复制下方文字或下载提示词。' }}
+        </p>
+        <div v-show="library.promptOpen" id="bank-prompt" class="mt-2">
+          <textarea data-bank-prompt readonly :value="banks.prompt" aria-label="题库转换提示词" rows="7" @focus="$event.target.select()"
+            class="block w-full rounded-xl p-3 bg-white dark:bg-surface-800 border border-indigo-200 dark:border-slate-600"></textarea>
+          <button class="pt-2 font-bold text-indigo-800 dark:text-indigo-200" @click="banks.template('prompt')">下载提示词 TXT ↓</button>
+        </div>
+        <p class="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">本站不会把题目发给 AI。请先去除个人信息，只提交可外传的资料。</p>
+      </div>
+      <div class="rounded-2xl p-4 bg-brand-50 dark:bg-surface-900 mt-4">
         <div class="flex flex-wrap justify-between gap-2 items-center">
           <button class="bank-primary flex-none whitespace-nowrap" :disabled="library.busy || library.list.length>=10" @click="$refs.bankFile.click()">{{ library.emailVerified ? '＋ 导入题库' : '选择文件预览' }}</button>
           <input ref="bankFile" type="file" hidden multiple accept=".csv,.json,.zip,.jpg,.jpeg,.png,.webp,.svg" @change="banks.select">
-          <div class="flex flex-wrap justify-end gap-x-3 font-bold text-sm text-brand-800 dark:text-brand-300">
-            <button aria-label="下载 CSV 模板" @click="banks.template('csv')">CSV 模板 ↓</button>
-            <button aria-label="下载 JSON 模板" @click="banks.template('json')">JSON 模板 ↓</button>
-          </div>
+          <button v-if="!library.preview" class="font-bold text-sm text-brand-800 dark:text-brand-300 py-2" :disabled="library.busy || library.list.length>=10"
+            :aria-expanded="library.pasteOpen" aria-controls="bank-paste" @click="banks.togglePaste">{{ library.pasteOpen ? '取消粘贴' : '粘贴 JSON' }}</button>
+        </div>
+        <div v-if="library.pasteOpen" id="bank-paste" class="text-sm mt-3">
+          <label class="font-bold" for="bank-json">粘贴 AI 生成的题目数组</label>
+          <textarea id="bank-json" data-bank-paste v-model="library.pasteText" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" :disabled="library.busy"
+            class="block my-2 w-full rounded-xl p-3 border border-brand-200 bg-white dark:bg-surface-800 dark:border-slate-600"
+            placeholder="从 [ 开始，到 ] 结束" @input="library.pasteError=''" @keydown.ctrl.enter.prevent="banks.previewPaste"></textarea>
+          <p class="mb-2 text-xs leading-5 text-slate-600 dark:text-slate-300">适用于纯文字题库。含图请改选 ZIP 或同时选择题表和图片。</p>
+          <p v-if="library.pasteError" role="alert" class="mb-2 text-rose-700 dark:text-rose-300">{{ library.pasteError }}</p>
+          <button class="bank-primary" :disabled="library.busy || !library.pasteText.trim()" @click="banks.previewPaste">校验并预览</button>
+        </div>
+        <div class="flex flex-wrap gap-x-4 mt-3 font-bold text-sm text-brand-800 dark:text-brand-300">
+          <button aria-label="下载 CSV 模板" @click="banks.template('csv')">CSV 模板 ↓</button>
+          <button aria-label="下载 JSON 模板" @click="banks.template('json')">JSON 模板 ↓</button>
         </div>
         <p class="mt-3 text-sm leading-6">每库最多 2,000 题、10 MB，全部题库合计 10 MB（含图片）。支持 CSV、JSON 和 ZIP。</p>
         <details class="mt-2 text-sm leading-6">
           <summary class="cursor-pointer font-bold">如何添加图片？</summary>
           在模板的题干图、选项图或解析图列填写 media/文件名，例如 media/图1.svg。将题表与 media 文件夹一起压成 ZIP，或同时选择题表和图片。支持 PNG、JPEG、WebP 和静态 SVG。
         </details>
-        <section v-if="library.preview" class="pt-3">
+        <section v-if="library.preview" data-bank-preview class="pt-3">
+          <p class="mb-2 text-sm leading-6 text-slate-600 dark:text-slate-300">请对照原题核对题量和答案，尤其是 AI 整理的内容。</p>
           <label class="text-sm font-bold">题库名称<input maxlength="80" v-model="library.title" class="bank-input"></label>
           <p class="text-sm my-2">{{ library.preview.count }} 题 · {{ library.preview.chapters }} 个章节 · {{ library.preview.images }} 张图</p>
           <p class="text-xs mb-2">新增 {{ library.preview.size.toLocaleString() }} 字节 · 剩余 {{ banks.size(10000000-bankUsed-library.preview.size) }}</p>
@@ -2384,6 +2424,7 @@
   <script src="./src/answer-sheet.js"></script>
   <script src="./node_modules/fflate/umd/index.js"></script>
   <script src="./supabase/functions/_shared/bank-format.js"></script>
+  <script src="./src/bank-prompt.js"></script>
   <script src="./src/bank-files.js"></script>
   <script src="./src/bank-library.js"></script>
   <script src="./src/quiz-session.js"></script>

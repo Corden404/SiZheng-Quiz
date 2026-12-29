@@ -1,9 +1,26 @@
 const test = require("node:test"), assert = require("node:assert/strict");
 const F = require("../supabase/functions/_shared/bank-format.js");
 const IO = require("../src/bank-files.js");
+const prompt = require("../src/bank-prompt.js");
 const zip = require("fflate");
 const q = { id: "a", type: "单选", question_content: "1+1?", options: { A: "1", B: "2" }, answer: "B" };
 const bytes = (text) => new TextEncoder().encode(text);
+
+test("the AI prompt contains an importable example for each supported question type", async () => {
+  const sample = prompt.slice(prompt.lastIndexOf("\n[") + 1);
+  const read = (text) => IO.read([new File([text], "questions.json")]);
+  const book = await read(sample);
+  assert.deepEqual(book.questions.map((q) => q.type),
+    ["单项选择题", "多项选择题", "判断题", "简答题", "论述题", "材料分析题"]);
+  assert.equal(book.questions[1].answer, "AC");
+  assert.match(book.questions[5].question_content, /\n问题/);
+  assert.deepEqual((await read("```JSON\r\n" + sample + "\r\n```")).data, book.data);
+  assert.deepEqual(F.unpack(book.data).questions, book.questions);
+  await assert.rejects(read("说明文字\n" + sample), /JSON 格式/);
+  await assert.rejects(read('{"questions":' + sample + '}'), /最外层/);
+  await assert.rejects(read(sample.slice(0, -1)), /JSON 格式/);
+  await assert.rejects(read("[]"), /2000/);
+});
 test("ZIP import, quoted CSV, local SVG and binary round trip", async () => {
   const table = '题号,题型,题干,A,B,答案,题干图\r\nx,单选,"题干,\n多行",1,2,B,media/a.svg';
   const data = zip.zipSync({

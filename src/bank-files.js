@@ -1,6 +1,19 @@
 (function (root) {
   const F = root.BankFormat;
   const { check } = F;
+  function jsonQuestions(text) {
+    const source = text.trim();
+    // Accept a single Markdown fence from a chat reply. Never evaluate code or guess missing data.
+    const fence = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(source);
+    let rows;
+    try {
+      rows = JSON.parse(fence ? fence[1] : source);
+    } catch {
+      throw Error("JSON 格式有误。请检查内容是否完整，只保留从 [ 到 ] 的题目数组。");
+    }
+    check(Array.isArray(rows), "JSON 最外层应为题目数组 [ … ]，请去掉外层对象或说明文字。");
+    return rows;
+  }
   async function read(list, zip = root.fflate) {
     const entries = new Map(), names = new Set();
     let total = 0;
@@ -53,7 +66,7 @@
     check(sheets.length === 1, "请选择一份 CSV 或 JSON 题表");
     const name = sheets[0], text = F.decode(entries.get(name));
     entries.delete(name);
-    const book = F.pack(/\.json$/i.test(name) ? JSON.parse(text) : F.csv(text), entries);
+    const book = F.pack(/\.json$/i.test(name) ? jsonQuestions(text) : F.csv(text), entries);
     // Decode before displaying. Never place imported markup in the application DOM.
     if (root.createImageBitmap) {
       for (const img of book.images) {
@@ -74,6 +87,10 @@
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
   function template(format) {
+    if (format === "prompt") {
+      download(new Blob([root.BankPrompt], { type: "text/plain;charset=utf-8" }), "题库转换提示词.txt");
+      return;
+    }
     const row = [
       "q1",
       "第一章",

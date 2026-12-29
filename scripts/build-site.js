@@ -12,6 +12,7 @@ fs.mkdirSync("dist/vendor", { recursive: true });
 fs.mkdirSync("dist/src", { recursive: true });
 const site = siteConfig(process.env, read("config.js"));
 write("config.js", site.script);
+write("bank-prompt.txt", require("../src/bank-prompt.js"));
 write("reset-password.html", read("reset-password.html")
   .replace("https://*.supabase.co", site.SUPABASE_URL)
   .replace("/config.js", "/config.js?v=" + createHash("sha256").update(site.script).digest("hex").slice(0, 16)));
