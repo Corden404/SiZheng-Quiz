@@ -65,6 +65,7 @@
       copyStatus: "",
       pasteOpen: false,
       pasteText: "",
+      draggingFiles: false,
       importError: "",
       repairText: "",
       repairStatus: "",
@@ -131,6 +132,7 @@
       Vue.nextTick(() => dialog.value?.querySelector("[data-bank-error]")?.scrollIntoView({ block: "nearest" }));
     }
     function closePreview() {
+      state.draggingFiles = false;
       clearImportError();
       state.pasteText = state.copyStatus = "";
       state.pasteOpen = false;
@@ -305,6 +307,25 @@
         }
       });
     }
+    function handleDrag(event) {
+      if (event.type === "dragleave") {
+        if (!event.currentTarget.contains(event.relatedTarget)) state.draggingFiles = false;
+        return;
+      }
+      const transfer = event.dataTransfer;
+      if (!transfer || (!Array.from(transfer.types).includes("Files") && !transfer.files.length)) return;
+      // Keep native text drops in the paste field. Never let file drops navigate
+      // away from the page or replace a preview awaiting confirmation.
+      event.preventDefault();
+      const allowed = !state.busy && !state.preview && state.list.length < BankFormat.BOOKS && current(epoch);
+      if (event.type === "drop") {
+        state.draggingFiles = false;
+        if (allowed && transfer.files.length) return previewFiles(Array.from(transfer.files));
+        return;
+      }
+      transfer.dropEffect = allowed ? "copy" : "none";
+      state.draggingFiles = !!allowed;
+    }
     function select(event) {
       const list = [...event.target.files];
       event.target.value = "";
@@ -476,6 +497,7 @@
       previewPaste,
       sendVerification,
       checkVerification,
+      handleDrag,
       select,
       upload,
       beginRename,

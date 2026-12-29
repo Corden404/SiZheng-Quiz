@@ -213,6 +213,40 @@ test("dialog close and account changes remove unsubmitted JSON and ignore late p
   assert.equal(calls.length, 0);
 });
 
+test("file drag previews locally, leaves text drops alone and protects pending uploads", async () => {
+  const { library, account, calls } = fixture();
+  account.bank_email_verified = false;
+  await library.account("a", new AbortController().signal);
+  const { state } = library;
+  const file = new File(['[{"题型":"判断","题干":"判断题","答案":"正确"}]'], "测试题库.json");
+  const drag = async (type, files) => {
+    const dataTransfer = { files: files || [], types: files ? ["Files"] : ["text/plain"] };
+    let prevented = false;
+    await library.handleDrag({ type, dataTransfer, currentTarget: { contains: () => false },
+      preventDefault() { prevented = true; } });
+    return { prevented, effect: dataTransfer.dropEffect };
+  };
+  assert.equal((await drag("drop")).prevented, false);
+  assert.deepEqual(await drag("dragover", []), { prevented: true, effect: "copy" });
+  assert.equal(state.draggingFiles, true);
+  await drag("dragleave");
+  assert.equal(state.draggingFiles, false);
+  await drag("dragenter", [file]);
+  await drag("drop", [file]);
+  assert.equal(state.draggingFiles, false);
+  assert.equal(state.title, "测试题库");
+  assert.equal(state.preview.count, 1);
+  assert.equal((await drag("dragover", [file])).effect, "none");
+  await drag("drop", [new File(["[]"], "其他题库.json")]);
+  assert.equal(state.title, "测试题库");
+  assert.equal(state.importError, "");
+  await library.upload();
+  assert.match(state.error, /验证/);
+  assert.equal(calls.length, 0);
+  library.reset();
+  assert.equal((await drag("dragover", [file])).effect, "none");
+});
+
 test("file repair hints identify missing images without copying filenames or raw errors", async () => {
   const { library, calls } = fixture();
   await library.account("a", new AbortController().signal);

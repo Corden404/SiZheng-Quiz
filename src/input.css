@@ -363,6 +363,22 @@ body:has(.bank-dialog[open],.image-viewer[open]) {overflow:hidden}
 .bank-copy {font-size:13px;min-height:34px;border-radius:9px;padding:4px 10px}
 .bank-copy:hover,.bank-methods [aria-expanded=true] {border-color:var(--pine)}
 .bank-methods {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.bank-drop-hint {
+  display:flex;align-items:center;justify-content:center;gap:6px;padding:10px;margin-top:10px;
+  border:1px dashed var(--accent);border-radius:11px;color:var(--pine);font-size:13px;
+}
+@media(hover:none) and (pointer:coarse) {
+  .bank-drop-hint {display:none}
+}
+.bank-dragging {outline:3px dashed var(--pine);outline-offset:-7px}
+.bank-drop-target {
+  position:fixed;inset:0;z-index:1;pointer-events:none;display:grid;place-items:center;
+  background:#06372d40;backdrop-filter:blur(2px);
+}
+.bank-drop-target span {
+  color:var(--pine);background:var(--paper);padding:18px 28px;border-radius:16px;
+  font-size:16px;font-weight:700;box-shadow:0 8px 26px #0b152a26;
+}
 .bank-methods button {padding:8px 4px}
 .bank-methods button:disabled {opacity:.55}
 .bank-methods button:enabled:hover {box-shadow:0 2px 6px #14563920}
