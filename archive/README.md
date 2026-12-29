@@ -20,7 +20,7 @@ npm test
 npm run build
 ```
 
-先备份目标数据库，在 Supabase CLI 中连接测试项目，检查已有迁移历史。对已更新到 `20261219020222` 的站点，依次应用 `20261228130000_private_quiz_banks.sql`、`20261228130100_archive_lifecycle.sql` 和 `20261229043545_archive_health.sql`。全新项目需要完整迁移。两个私有桶均由迁移创建，如有同名桶先核对用途。
+先备份目标数据库，在 Supabase CLI 中连接测试项目，检查已有迁移历史。对已更新到 `20261219020222` 的站点，依次应用 `20261228130000_private_quiz_banks.sql`、`20261228130100_archive_lifecycle.sql`、`20261229043545_archive_health.sql` 和 `20261229044922_bank_email_access.sql`。全新项目需要完整迁移。两个私有桶均由迁移创建，如有同名桶先核对用途。
 
 ```powershell
 supabase link --project-ref <测试项目引用>
@@ -37,6 +37,14 @@ supabase functions deploy quiz-archive
 ```
 
 已有的 `delete-account` 保持原配置。全新站点还需部署该函数。两个新函数在 `supabase/config.toml` 中关闭网关 JWT 校验，函数内部使用 Auth 的 `getUser` 校验用户。只有定时入口接受独立调度令牌。不要将服务角色密钥写入前端或 Worker。
+
+### 注册与上传权限
+
+先应用邮箱权限迁移并部署 `quiz-bank`，确认未验证账号上传返回 403，然后再在对应项目的 Authentication → Sign In / Providers 关闭 Confirm email。已发出并完成注册确认的旧账号会保留上传权限。尚未完成旧版注册的账号可能仍需使用之前的邮件确认一次。
+
+保持手机登录关闭，使用带 `{{ .ConfirmationURL }}` 的 Magic Link 邮件模板。将站点首页和 `/reset-password` 加入对应项目的回跳白名单。面向普通用户发信前需配置 [自定义 SMTP](https://supabase.com/docs/guides/auth/auth-smtp)。内置服务仅供项目团队测试。
+
+关闭注册确认会自动填充 `email_confirmed_at`。上传授权单独记录在私有表中，邮箱变更会清除授权。仅在邮箱与当前账号一致、无手机号且 Supabase 签发的会话包含最近的邮箱登录凭据时授予权限。前端通过 `prepare_account` 取得 `bank_email_verified`，不接受用户自行填写的验证标记。新增手机登录或调整 Auth 令牌时，先复核此判定。验证收信时，请使用未注册过的邮箱检查基本练习、发信、链接回跳、刷新上传及重新登录。
 
 ## 2. Cloudflare Worker 与 D1
 
