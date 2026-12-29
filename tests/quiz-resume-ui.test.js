@@ -43,6 +43,25 @@ async function guest(disk, nextChapter = "第一章") {
   return { ui, scope, render: () => renderToString(Vue.createSSRApp({ template, setup: () => ui })) };
 }
 
+test("type, order and tag icons keep their own colors when selections change", async t => {
+  const { ui, scope, render } = await guest({ getItem: () => null, setItem() {}, removeItem() {} });
+  t.after(() => scope.stop());
+  const colors = async () => Object.fromEntries(
+    [...(await render()).matchAll(/class="[^"]*tone-([a-z]+)[^"]*"[^>]*>\s*<svg[^>]*><use href="#qi-([a-z]+)"/g)]
+      .map(([, tone, icon]) => [icon, tone]),
+  );
+  const initial = await colors();
+  assert.equal(initial.radio, "green");
+  assert.equal(initial.pen, "amber");
+  assert.equal(initial.list, "green");
+  assert.equal(initial.shuffle, "blue");
+  assert.equal(initial.star, "amber");
+  ui.toggleSelection(ui.selectedTypes.value, "简答题");
+  ui.mode.value = "random";
+  ui.toggleQuestionFilterTag("star");
+  assert.deepEqual(await colors(), initial);
+});
+
 test("the status area stays hidden after sync and still offers retry and storage warnings", async t => {
   const { ui, scope } = await guest({ getItem: () => null, setItem() {}, removeItem() {} });
   t.after(() => scope.stop());

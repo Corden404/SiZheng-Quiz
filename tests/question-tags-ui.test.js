@@ -37,13 +37,13 @@ test("inline icon references and dynamic filter choices have matching SVG symbol
   const names = [...html.matchAll(/<symbol id="qi-([a-z]+)"/g)].map(match => match[1]);
   const symbols = new Set(names);
   assert.equal(names.length, symbols.size);
-  const refs = [...html.matchAll(/#qi-([a-z]+)|icon:\s*["']([a-z]+)["']|\["[^"]+题", "([a-z]+)"\]/g)];
-  for (const [, literal, option, type] of refs) {
-    const name = literal || option || type;
+  const refs = [...html.matchAll(/#qi-([a-z]+)|icon:\s*["']([a-z]+)["']/g)];
+  for (const [, literal, option] of refs) {
+    const name = literal || option;
     assert.ok(symbols.has(name), "Missing icon " + name);
   }
   assert.match(html, /<use :href="'#qi-' \+ tag.icon"/);
-  assert.match(html, /<use :href="'#qi-' \+ getTypeIcon\(t\)"/);
+  assert.match(html, /<use :href="'#qi-' \+ getTypeIcon\(t\)\.icon"/);
 });
 
 test("renders a fourth mandatory multi-select question tag section", () => {
