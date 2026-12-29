@@ -1496,7 +1496,11 @@
             <summary class="cursor-pointer">{{ q.number }}. {{ q.question_content || '图片题' }} <span v-if="Object.keys(q.images).length" class="whitespace-nowrap text-xs font-bold text-brand-700 dark:text-brand-300">含图</span></summary>
             <p v-for="(v,k) in q.options" :key="k">{{ k }}. {{ v }}</p>
             <p>答案：{{ q.answer }} {{ q.explanation }}</p>
-            <figure v-for="(image,k) in q.images" :key="k">{{ k }}图<img class="max-h-32" :alt="image.alt" :src="image.src"></figure>
+            <figure v-for="(image,k) in q.images" :key="k">{{ k }}图
+              <button type="button" class="block max-w-full cursor-zoom-in" :aria-label="'放大' + k + '图'" @click="zoomImage(image)">
+                <img class="max-h-32" :alt="image.alt" :src="image.src">
+              </button>
+            </figure>
           </details>
           <div class="flex items-center gap-4 mt-3">
             <button v-if="library.emailVerified" class="bank-primary" :disabled="!library.title.trim() || library.busy" @click="banks.upload">确认导入</button>
@@ -1532,10 +1536,27 @@
         </div>
       </article>
     </dialog>
-    <dialog ref="imageDialog" class="bg-transparent m-auto" aria-label="查看大图" @click="imageDialog.close()" @close="library.zoom=null" @keydown.stop>
-      <button v-if="library.zoom" aria-label="关闭大图" class="block p-2 rounded-xl bg-white">
-        <img :src="library.zoom.src" :alt="library.zoom.alt" class="max-h-[85dvh] max-w-[88vw] object-contain">
-      </button>
+    <dialog ref="imageDialog" class="image-viewer" aria-label="查看大图" @close="library.zoom=null" @keydown.stop>
+      <template v-if="library.zoom">
+        <header>
+          <span class="truncate">{{ library.zoom.alt || '题目配图' }}</span>
+          <button type="button" aria-label="关闭大图" @click="imageDialog.close()">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/></svg>
+          </button>
+        </header>
+        <div class="image-stage">
+          <img :src="library.zoom.src" :alt="library.zoom.alt" draggable="false">
+        </div>
+        <footer>
+          <div class="image-controls">
+            <button type="button" aria-label="缩小图片" data-zoom-out disabled>−</button>
+            <output aria-label="相对缩放比例" aria-live="off">100%</output>
+            <button type="button" aria-label="放大图片" data-zoom-in disabled>+</button>
+            <button type="button" data-zoom-reset disabled>适应屏幕</button>
+          </div>
+          <p>双击放大或还原，放大后可拖动</p>
+        </footer>
+      </template>
     </dialog>
 
     <!-- 1. 设置页面 (Setup Page - Redesigned) -->
@@ -2428,6 +2449,7 @@
   <script src="./src/bank-prompt.js"></script>
   <script src="./src/bank-files.js"></script>
   <script src="./src/bank-library.js"></script>
+  <script src="./src/image-viewer.js"></script>
   <script src="./src/quiz-session.js"></script>
   <script src="./src/study-records.js"></script>
   <script src="./src/swipe-navigation.js"></script>
@@ -2829,7 +2851,9 @@
           const zoomImage=async image=>{
             library.zoom=image;
             await nextTick();
-            if(library.zoom) imageDialog.value.showModal();
+            if (!library.zoom || !imageDialog.value) return;
+            imageDialog.value.showModal();
+            QuizImageViewer.mount(imageDialog.value);
           };
           let prepareController;
           let lastCheck=0, removeReturnCheck;
