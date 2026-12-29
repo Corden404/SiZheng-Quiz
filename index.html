@@ -1455,13 +1455,23 @@
             :aria-expanded="library.pasteOpen" aria-controls="bank-paste" @click="banks.togglePaste">{{ library.pasteOpen ? '取消粘贴' : '粘贴 JSON' }}</button>
         </div>
         <div v-if="library.pasteOpen" id="bank-paste" class="text-sm mt-3">
-          <label class="font-bold" for="bank-json">粘贴 AI 生成的题目数组</label>
+          <label class="font-bold" for="bank-json">粘贴 AI 返回的完整题库</label>
           <textarea id="bank-json" data-bank-paste v-model="library.pasteText" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" :disabled="library.busy"
             class="block my-2 w-full rounded-xl p-3 border border-brand-200 bg-white dark:bg-surface-800 dark:border-slate-600"
-            placeholder="从 [ 开始，到 ] 结束" @input="library.pasteError=''" @keydown.ctrl.enter.prevent="banks.previewPaste"></textarea>
-          <p class="mb-2 text-xs leading-5 text-slate-600 dark:text-slate-300">适用于纯文字题库。含图请改选 ZIP 或同时选择题表和图片。</p>
-          <p v-if="library.pasteError" role="alert" class="mb-2 text-rose-700 dark:text-rose-300">{{ library.pasteError }}</p>
+            placeholder="粘贴 AI 生成的 JSON 内容" @input="banks.clearImportError" @keydown.ctrl.enter.prevent="banks.previewPaste"></textarea>
+          <p class="mb-2 text-xs leading-5 text-slate-600 dark:text-slate-300">适用于纯文字题库。含图请直接选择 AI 生成的压缩包。</p>
           <button class="bank-primary" :disabled="library.busy || !library.pasteText.trim()" @click="banks.previewPaste">校验并预览</button>
+        </div>
+        <div v-if="library.importError" class="mt-3 rounded-xl bg-white dark:bg-surface-800 p-3 text-sm leading-6">
+          <p role="alert" class="text-rose-700 dark:text-rose-300 break-words">{{ library.importError }}</p>
+          <button class="mt-1 font-bold text-indigo-800 dark:text-indigo-200" @click="banks.copyRepairPrompt">
+            {{ library.repairStatus==='copied' ? '已复制修复提示词' : '复制修复提示词' }}
+          </button>
+          <p role="status" class="text-xs leading-5 text-slate-600 dark:text-slate-300">{{ library.repairStatus==='manual'
+            ? '请手动复制下方文字，发回原来的 AI 对话。'
+            : '发回原来的 AI 对话，让它重新生成完整题库。' }}</p>
+          <textarea v-if="library.repairStatus==='manual'" data-bank-repair readonly :value="banks.repairPrompt"
+            aria-label="题库修复提示词" rows="4" @focus="$event.target.select()" class="bank-input"></textarea>
         </div>
         <div class="flex flex-wrap gap-x-4 mt-3 font-bold text-sm text-brand-800 dark:text-brand-300">
           <button aria-label="下载 CSV 模板" @click="banks.template('csv')">CSV 模板 ↓</button>

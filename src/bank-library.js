@@ -1,5 +1,25 @@
 // The library supplies banks to the existing question, grading and session engine.
 (function (root) {
+  // Only pass a row number and fixed guidance to the clipboard. Browser and
+  // decoder errors can contain filenames or fragments of a private document.
+  function repairPrompt(message) {
+    if (!message) return "";
+    const row = message.match(/^第 \d+ (?:题(?:(?:题干|[A-F]|解析)图)?|行)/)?.[0];
+    const focus = [
+      [/10 MB|字节|过大/, "文件超出容量，请去重并压缩图片，检查解压后的总大小，保留全部题目。"],
+      [/2000 题/, "检查题量，每个文件应有 1 至 2000 题，必要时按章节分成独立文件。"],
+      [/图片|附件|图缺少|SVG|media\/|解压|文件名/, "检查压缩包结构、图片路径和真实格式，补齐原图并移除多余文件。"],
+      [/缺少答案/, "这道题缺少答案，请重新匹配原题和答案页。若原资料没有答案，先问我，不要猜。"],
+      [/答案|选项/, "请对照原题核对答案、选项和题型，缺少依据时先问我，不要猜。"],
+      [/题号重复/, "请重新分配全库唯一的题号，保留所有原题。"],
+      [/题型|题干|字段/, "检查六种题型、必填字段、题干和字段长度。"],
+      [/JSON|题表|CSV|列名|引号/, "检查 UTF-8 编码和题表格式，确保 JSON 是完整数组，没有额外说明或截断。"],
+    ].find(([pattern]) => pattern.test(message))?.[1] || "请检查文件是否完整、可读并符合导入格式。";
+    return "上次生成的题库未通过「思政刷题助手」导入检查。" +
+      (row ? "请重点检查生成文件的" + row + "。" : "") + focus +
+      "请按之前的转换要求对照原资料修复整份题库，复查所有题目和配图，重新交付完整的可导入成品。不要只给修改片段或让我手动处理。";
+  }
+
   function create({ Vue, client, owner, ids, storage, open, leave, discard, toast }) {
     const builtins = new Set(ids);
     const state = Vue.reactive({
@@ -13,7 +33,8 @@
       copyStatus: "",
       pasteOpen: false,
       pasteText: "",
-      pasteError: "",
+      importError: "",
+      repairStatus: "",
       selected: null,
       zoom: null,
       loading: "",
@@ -57,8 +78,12 @@
       for (const id of builtins) ids.add(id);
       for (const b of rows) for (let i = 1; i <= b.count; i++) ids.add(b.id + ":" + i);
     }
+    function clearImportError() {
+      state.importError = state.repairStatus = "";
+    }
     function closePreview() {
-      state.pasteText = state.pasteError = state.copyStatus = "";
+      clearImportError();
+      state.pasteText = state.copyStatus = "";
       state.pasteOpen = state.promptOpen = false;
       preview?.close();
       preview = pending = null;
@@ -225,42 +250,49 @@
       const list = [...event.target.files];
       event.target.value = "";
       if (!list.length) return;
-      state.pasteError = "";
       return previewFiles(list);
     }
-    async function copyPrompt() {
+    async function copyText(text, repair = false) {
+      if (!text) return;
       const version = epoch;
+      const key = repair ? "repairStatus" : "copyStatus";
+      const visible = () => current(version) && dialog.value?.open &&
+        (!repair || text === repairPrompt(state.importError));
       try {
-        await root.navigator.clipboard.writeText(root.BankPrompt);
-        if (current(version) && dialog.value?.open) state.copyStatus = "copied";
+        await root.navigator.clipboard.writeText(text);
+        if (visible()) state[key] = "copied";
       } catch {
-        if (!current(version) || !dialog.value?.open) return;
-        state.copyStatus = "manual";
-        state.promptOpen = true;
+        if (!visible()) return;
+        state[key] = "manual";
+        if (!repair) state.promptOpen = true;
         await Vue.nextTick();
-        if (current(version)) dialog.value?.querySelector("[data-bank-prompt]")?.select();
+        if (visible()) dialog.value.querySelector(repair ? "[data-bank-repair]" : "[data-bank-prompt]")?.select();
       }
     }
     function togglePaste() {
       state.pasteOpen = !state.pasteOpen;
-      state.pasteText = state.pasteError = state.error = "";
+      clearImportError();
+      state.pasteText = state.error = "";
       if (state.pasteOpen) Vue.nextTick(() => dialog.value?.querySelector("[data-bank-paste]")?.focus());
     }
-    async function previewPaste() {
+    function previewPaste() {
       if (!state.pasteText.trim() || state.busy) return;
-      const version = epoch;
-      state.pasteError = "";
-      await previewFiles([new File([state.pasteText], "我的题库.json", { type: "application/json" })]);
-      if (current(version) && state.pasteOpen && state.error) {
-        state.pasteError = state.error;
-        state.error = "";
-      }
+      return previewFiles([new File([state.pasteText], "我的题库.json", { type: "application/json" })]);
     }
     function previewFiles(list) {
       return run(async (version) => {
-        const book = await BankFiles.read(list);
-        if (!current(version)) return;
-        BankFormat.quota(state.list, book.data.length);
+        // A failed replacement should not leave the previous book ready to upload.
+        if (state.preview) closePreview();
+        clearImportError();
+        let book;
+        try {
+          book = await BankFiles.read(list);
+          if (!current(version)) return;
+          BankFormat.quota(state.list, book.data.length);
+        } catch (e) {
+          if (current(version)) state.importError = e.message || "文件无法读取，请检查后重试。";
+          return;
+        }
         closePreview();
         pending = book;
         preview = BankFiles.view(book, "preview");
@@ -347,7 +379,10 @@
       retry: () => retry?.(),
       show,
       get prompt() { return root.BankPrompt; },
-      copyPrompt,
+      copyPrompt: () => copyText(root.BankPrompt),
+      get repairPrompt() { return repairPrompt(state.importError); },
+      copyRepairPrompt: () => copyText(repairPrompt(state.importError), true),
+      clearImportError,
       togglePaste,
       previewPaste,
       sendVerification,

@@ -86,14 +86,17 @@ test("pasted questions stay local pending confirmation and share the normal uplo
   const { state } = library;
   state.pasteText = '[{"题型":"判断","题干":"私人草稿"}]';
   await library.previewPaste();
-  assert.match(state.pasteError, /第 1 题.*缺少答案/);
+  assert.match(state.importError, /第 1 题.*缺少答案/);
+  assert.match(library.repairPrompt, /第 1 题.*答案/);
+  assert.doesNotMatch(library.repairPrompt, /私人草稿/);
   assert.match(state.pasteText, /私人草稿/);
   assert.ok(!library.prompt.includes("私人草稿"));
   state.pasteText = prompt.slice(prompt.lastIndexOf("\n[") + 1);
   await library.previewPaste();
   assert.equal(state.pasteText, "");
   assert.equal(state.preview.count, 6);
-  assert.equal(state.pasteError, "");
+  assert.equal(state.importError, "");
+  assert.equal(library.repairPrompt, "");
   assert.equal(state.pasteOpen, false);
   await library.upload();
   assert.equal(calls.length, 0);
@@ -120,7 +123,26 @@ test("dialog close and account changes remove unsubmitted JSON and ignore late p
   await pending;
   assert.equal(library.state.pasteText, "");
   assert.equal(library.state.preview, null);
-  assert.equal(library.state.pasteError, "");
+  assert.equal(library.state.importError, "");
+  assert.equal(calls.length, 0);
+});
+
+test("file repair hints identify missing images without copying filenames or raw errors", async () => {
+  const { library, calls } = fixture();
+  await library.account("a", new AbortController().signal);
+  const row = { type: "判断题", question_content: "私人题干", answer: "正确" };
+  const select = () => library.select({ target: { files: [new File([JSON.stringify([row])], "高数复习.json")] } });
+  await select();
+  assert.equal(library.state.title, "高数复习");
+  row.media = { 题干: { path: "media/私人图.png" } };
+  await select();
+  assert.equal(library.state.preview, null);
+  assert.match(library.repairPrompt, /第 1 题.*图片路径/);
+  assert.doesNotMatch(library.repairPrompt, /私人题干|高数复习|私人图/);
+  library.state.importError = "Decoder error at owner@example.test";
+  assert.doesNotMatch(library.repairPrompt, /Decoder|owner/);
+  library.closePreview();
+  assert.equal(library.repairPrompt, "");
   assert.equal(calls.length, 0);
 });
 
