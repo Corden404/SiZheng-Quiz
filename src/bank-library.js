@@ -351,6 +351,11 @@
         if (current(version)) toast("已导入我的题库", "success");
       });
     }
+    function beginRename(b) {
+      state.rename = b.title;
+      state.editing = b.id;
+      Vue.nextTick(() => dialog.value?.querySelector(".bank-rename input")?.select());
+    }
     function manage(action, b) {
       return run(async (version) => {
         if (action === "read") state.opening = b.id;
@@ -400,6 +405,7 @@
       checkVerification,
       select,
       upload,
+      beginRename,
       manage,
       release,
       closePreview,

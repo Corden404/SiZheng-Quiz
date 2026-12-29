@@ -314,8 +314,36 @@ body:has(.bank-dialog[open],.image-viewer[open]) {overflow:hidden}
   .bank-copy {padding-inline:7px}
   .bank-copy svg {display:none}
 }
-.bank-methods svg {
+.bank-methods svg,.bank-actions svg {
   width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+}
+.bank-rename,.bank-actions {
+  display:flex;align-items:center;gap:8px;margin-top:14px;font-size:14px;
+}
+.bank-rename button {flex:none;min-height:40px;padding:6px 12px}
+.bank-actions button {
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+  min-height:40px;border:1px solid var(--hairline);border-radius:11px;padding:6px 12px;
+  color:var(--ink);background:var(--paper);font-weight:600;
+}
+.bank-actions button:enabled:hover {color:var(--pine);background:var(--wash);border-color:var(--pine)}
+.bank-actions svg {color:var(--pine)}
+.bank-actions .bank-share {color:var(--secondary);border-style:dashed;cursor:not-allowed}
+.bank-share svg,.bank-delete svg {color:inherit}
+.bank-share span {font-size:11px;background:var(--track);border-radius:6px;padding:2px 5px}
+.bank-actions .bank-delete {margin-left:auto;padding:6px 10px;color:#c24152;border-color:transparent}
+.dark .bank-actions .bank-delete {color:#fda4af}
+.bank-actions .bank-delete:enabled:hover {background:#f43f5e12;color:#e34055;border-color:#f43f5e60}
+@media(max-width:500px) {
+  .bank-actions {gap:5px;font-size:13px}
+  .bank-actions button {flex:auto;gap:4px;padding:6px 5px}
+  .bank-actions svg {width:16px;height:16px}
+  .bank-share svg {display:none}
+  .bank-share span {padding-inline:3px}
+  .bank-actions .bank-delete {flex:none;padding:6px 8px}
+}
+@media(max-width:365px) {
+  .bank-actions button:not(.bank-delete) svg {display:none}
 }
 .image-viewer {
   position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;
