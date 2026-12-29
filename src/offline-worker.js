@@ -48,6 +48,8 @@ self.addEventListener("fetch", event => {
   const { request } = event;
   if (request.method !== "GET" || request.mode !== "navigate") return;
   const url = new URL(request.url);
+  // Quiz history uses these two fragments. Keep auth callbacks out of the fallback.
+  if (url.hash === "#quiz" || url.hash === "#result") url.hash = "";
   if (url.href !== home.href && url.href !== new URL("index.html", home).href) return;
   event.respondWith(navigate(request));
 });

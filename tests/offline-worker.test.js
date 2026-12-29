@@ -50,6 +50,31 @@ test("offline fallback serves only the public home, never auth links or API call
   assert.equal(await (await w.navigate(origin)).text(), "fresh");
 });
 
+test("offline refresh of quiz and result routes reuses the public shell", async () => {
+  const w = worker();
+  await w.trigger("install");
+  await w.trigger("activate");
+  w.ctx.fetch = async () => { throw new Error("offline"); };
+  const shell = await (await w.navigate(origin)).text();
+  for (const path of ["#quiz", "#result", "index.html#quiz", "index.html#result"]) {
+    const response = await w.navigate(origin + path);
+    assert.ok(response, path);
+    assert.equal(await response.text(), shell);
+  }
+  assert.equal(w.entries.size, 1);
+});
+
+test("only exact practice fragments on a clean homepage may use the offline shell", async () => {
+  const w = worker();
+  await w.trigger("install");
+  for (const path of ["#access_token=test", "#quiz&access_token=test", "#other",
+    "?code=test#quiz", "index.html?auth=login#result", "reset-password#quiz", "config.js#quiz"]) {
+    assert.equal(await w.navigate(origin + path), undefined, path);
+  }
+  assert.equal(await w.navigate("https://other.example.org/#quiz"), undefined);
+  assert.equal(await w.trigger("fetch", { url: origin + "#quiz", method: "GET", mode: "cors" }), undefined);
+});
+
 test("worker rejects a mismatched document instead of replacing a working offline copy", async () => {
   const w = worker();
   w.ctx.fetch = async () => new Response("intercepted or stale page");
