@@ -4,10 +4,24 @@ const test = require("node:test");
 
 const html = fs.readFileSync("index.html", "utf8");
 
-test("latest update covers practice, chapter progress and note visibility", () => {
+test("latest update explains how to import a private bank and its limits", () => {
   const listStart = html.indexOf("const announcementsList = [");
-  const latest = html.slice(listStart, html.indexOf("version: 7,", listStart));
-  assert.match(latest, /announcementsList = \[\s*\{\s*version: 8,\s*type: "update"/);
+  const latest = html.slice(listStart, html.indexOf("version: 8,", listStart));
+  assert.match(latest, /announcementsList = \[\s*\{\s*version: 9,\s*type: "update"/);
+  assert.match(latest, /date: "2026-12-30"/);
+  assert.match(latest, /导入题库.*个人中心.*我的题库/);
+  assert.match(latest, /AI.*图片.*SVG.*首页切换/);
+  assert.match(latest, /每个账号.*10 个/);
+  assert.match(latest, /每个题库.*2,000 题/);
+  assert.match(latest, /总容量.*10 MB/);
+  assert.match(latest, /所有题库共用.*图片计入总容量/);
+  assert.match(latest, /首次上传.*验证邮箱/);
+  assert.match(latest, /仅自己可见.*分享功能正在开发中/);
+  assert.doesNotMatch(latest, /归档|灰度/);
+});
+
+test("update history retains practice, chapter progress and note visibility", () => {
+  const latest = html.slice(html.indexOf("version: 8,"), html.indexOf("version: 7,"));
   assert.match(latest, /date: "2026-12-19"/);
   assert.match(latest, /继续上次练习.*练习已同步.*仅保存在本机/);
   assert.match(latest, /学习进度.*错题率.*完成率/);

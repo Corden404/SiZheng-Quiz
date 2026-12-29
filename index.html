@@ -1351,7 +1351,8 @@
             <div
               class="bg-slate-50 dark:bg-surface-900/50 rounded-2xl p-4 sm:p-5 border border-slate-100 dark:border-slate-700/50 hover:border-brand-200 dark:hover:border-brand-800/50 transition-colors">
               <div class="flex flex-wrap items-baseline gap-2 mb-3">
-                <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base sm:text-lg">{{ log.title }}</h3>
+                <h3 class="font-bold text-slate-800 dark:text-slate-100 text-base sm:text-lg"
+                  :class="{ 'basis-full': index === 0 }">{{ log.title }}</h3>
                 <span v-if="index === 0"
                   class="px-2 py-0.5 rounded text-[10px] font-bold bg-brand-100 dark:bg-brand-900/40 text-brand-600 dark:text-brand-400 border border-brand-200 dark:border-brand-800/50">最新</span>
                 <span class="text-xs text-slate-400 font-medium ml-auto">{{ log.date }}</span>
@@ -2764,6 +2765,26 @@
 
           // 统一管理的公告列表 (按时间倒序排列)
           const announcementsList = [
+            {
+              version: 9,
+              type: "update",
+              title: "🎉 现在可以导入自己的题库啦！",
+              date: "2026-12-30",
+              content: `
+              <p class="mb-3">除了毛概、马原，现在也可以用自己的题库刷题了！</p>
+              <p class="mb-3">点击右上角头像，按提示导入题库。<strong class="block mt-1 text-brand-700 dark:text-brand-300">个人中心 → 我的题库</strong></p>
+              <p>可以用 AI 整理题库，题目支持图片和 SVG。导入后，直接在首页切换题库。</p>
+              <h4 class="mt-4 mb-2 font-bold text-slate-800 dark:text-slate-100">题库上限</h4>
+              <dl class="grid grid-cols-3 rounded-xl bg-brand-50 dark:bg-brand-900/30 py-3 text-center divide-x divide-brand-200 dark:divide-brand-800 text-xs [&_dd]:mt-1 [&_dd]:font-bold [&_dd]:text-brand-700 dark:[&_dd]:text-brand-300 [&_dd]:whitespace-nowrap min-[370px]:[&_dd]:text-sm">
+                <div><dt>每个账号</dt><dd>10 个</dd></div>
+                <div><dt>每个题库</dt><dd>2,000 题</dd></div>
+                <div><dt>总容量</dt><dd>10 MB</dd></div>
+              </dl>
+              <p class="mt-2 mb-3 text-xs text-slate-500 dark:text-slate-400">所有题库共用存储空间，图片计入总容量。</p>
+              <p class="mb-1">首次上传前需要<strong>验证邮箱</strong>。</p>
+              <p>私人题库仅自己可见，分享功能正在开发中。</p>
+            `
+            },
             {
               version: 8,
               type: "update",
