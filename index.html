@@ -1423,7 +1423,10 @@
           </svg>
           <h3 class="text-base">用 AI 整理题库</h3>
         </div>
-        <p class="mt-2 text-slate-700 dark:text-slate-200">把提示词和原题、答案一起发给你常用的 AI。拿到 JSON 文件后，回来选文件预览，也可以直接粘贴。</p>
+        <ol class="mt-2 list-decimal pl-5 space-y-1 text-slate-700 dark:text-slate-200">
+          <li>复制提示词，和原题、参考答案一起发给能生成文件的 AI。</li>
+          <li>下载 AI 生成的题库，回到这里直接选择文件。含图题库不用解压。</li>
+        </ol>
         <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3">
           <button class="flex items-center gap-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-3 py-2" @click="banks.copyPrompt">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none">
@@ -1465,10 +1468,6 @@
           <button aria-label="下载 JSON 模板" @click="banks.template('json')">JSON 模板 ↓</button>
         </div>
         <p class="mt-3 text-sm leading-6">每库最多 2,000 题、10 MB，全部题库合计 10 MB（含图片）。支持 CSV、JSON 和 ZIP。</p>
-        <details class="mt-2 text-sm leading-6">
-          <summary class="cursor-pointer font-bold">如何添加图片？</summary>
-          在模板的题干图、选项图或解析图列填写 media/文件名，例如 media/图1.svg。将题表与 media 文件夹一起压成 ZIP，或同时选择题表和图片。支持 PNG、JPEG、WebP 和静态 SVG。
-        </details>
         <section v-if="library.preview" data-bank-preview class="pt-3">
           <p class="mb-2 text-sm leading-6 text-slate-600 dark:text-slate-300">请对照原题核对题量和答案，尤其是 AI 整理的内容。</p>
           <label class="text-sm font-bold">题库名称<input maxlength="80" v-model="library.title" class="bank-input"></label>

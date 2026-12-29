@@ -21,6 +21,21 @@ test("the AI prompt contains an importable example for each supported question t
   await assert.rejects(read(sample.slice(0, -1)), /JSON 格式/);
   await assert.rejects(read("[]"), /2000/);
 });
+test("the prompt media example imports as one ZIP with stem, choice and explanation images", async () => {
+  const media = JSON.parse(prompt.split("\n").find(line => line.startsWith('{"media":')));
+  const question = { ...q, ...media };
+  const files = { "questions.json": bytes(JSON.stringify([question])) };
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+  for (const { path } of Object.values(question.media)) files[path] = png;
+  const read = () => IO.read([new File([zip.zipSync(files)], "近代史第三章.zip")], zip);
+  const book = await read();
+  assert.deepEqual(Object.keys(book.questions[0].media), ["题干", "A", "解析"]);
+  assert.equal(book.images.length, 3);
+  assert.deepEqual(F.unpack(book.data).questions, book.questions);
+  delete files[question.media.A.path];
+  await assert.rejects(read(), /第 1 题A图缺少附件/);
+});
+
 test("ZIP import, quoted CSV, local SVG and binary round trip", async () => {
   const table = '题号,题型,题干,A,B,答案,题干图\r\nx,单选,"题干,\n多行",1,2,B,media/a.svg';
   const data = zip.zipSync({
