@@ -22,13 +22,19 @@ begin
   select total_attempts into before_total from public.global_question_stats where question_id='导论-单选-02';
 
   update private_security.lifecycle set last_active_at=now()-interval '90 days'+interval '1 second' where user_id=u;
+  perform private_security.start_archive_batch('active',1);
   if public.claim_quiz_archive(null,true) is not null then raise exception 'early claim'; end if;
   update private_security.lifecycle set last_active_at=now()-interval '90 days' where user_id=u;
+  perform private_security.start_archive_batch('active',1);
   job:=public.claim_quiz_archive(null,true);
   if job->>'state' is distinct from 'archiving' then raise exception 'not claimed'; end if;
   perform public.prepare_account();
   if public.finish_quiz_archive(u,(job->>'id')::uuid,(job->>'lease')::uuid,'archive',info) then
     raise exception 'cancelled generation committed'; end if;
+  perform public.claim_quiz_archive(null,true);
+  if not exists(select from private_security.archive_batch where stopped='cancelled')
+    then raise exception 'return did not stop batch'; end if;
+  perform private_security.start_archive_batch('active',2);
 
   update private_security.lifecycle set last_active_at=now()-interval '91 days' where user_id=u;
   job:=public.claim_quiz_archive(null,true);
@@ -75,6 +81,8 @@ declare
   info jsonb:='{"blocks":1,"digest":"test","key":"v1"}';
 begin
   insert into auth.users(id,email) values (u,'retry@example.test');
+  perform public.claim_quiz_archive(null,true);
+  perform private_security.start_archive_batch('active',2);
   perform public.sync_quiz_session(u,'maogai',0,gen_random_uuid(),null);
   update private_security.lifecycle set last_active_at=now()-interval '91 days' where user_id=u;
   job:=public.claim_quiz_archive(null,true);
@@ -85,7 +93,9 @@ begin
     or public.claim_quiz_archive(null,true) is not null then
     raise exception 'partial archive improperly committed or retried immediately';
   end if;
-  update private_security.lifecycle set retry_at=now() where user_id=u;
+  if not exists(select from private_security.archive_batch where stopped='copy_failed' and completed=0)
+    then raise exception 'copy failure did not pause'; end if;
+  perform private_security.start_archive_batch('active',2);
   job:=public.claim_quiz_archive(null,true);
   if cold=(job->>'id')::uuid or not exists(select from private_security.archive_cleanup where generation=cold)
     then raise exception 'failed generation retained'; end if;
@@ -101,6 +111,8 @@ begin
     or public.prepare_account()->>'state'<>'restoring' then
     raise exception 'failed restore exposed a partial session';
   end if;
+  if not exists(select from private_security.archive_batch where stopped='restore_failed')
+    then raise exception 'restore failure did not pause'; end if;
   update private_security.lifecycle set retry_at=now() where user_id=u;
   job:=public.claim_quiz_archive(u,false);
   if (job->>'id')::uuid is distinct from cold or (job->>'lease')::uuid=token

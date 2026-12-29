@@ -20,7 +20,7 @@ npm test
 npm run build
 ```
 
-先备份目标数据库，在 Supabase CLI 中连接测试项目，检查已有迁移历史。对已更新到 `20261219020222` 的站点，依次应用 `20261228130000_private_quiz_banks.sql`、`20261228130100_archive_lifecycle.sql`、`20261229043545_archive_health.sql` 和 `20261229044922_bank_email_access.sql`。全新项目需要完整迁移。两个私有桶均由迁移创建，如有同名桶先核对用途。
+先备份目标数据库，在 Supabase CLI 中连接测试项目，检查已有迁移历史。对已更新到 `20261219020222` 的站点，依次应用 `20261228130000_private_quiz_banks.sql`、`20261228130100_archive_lifecycle.sql`、`20261229043545_archive_health.sql`、`20261229044922_bank_email_access.sql` 和 `20261229174609_bound_archive_batches.sql`。部署批次限制前关闭新归档，确认没有进行中的归档任务。全新项目需要完整迁移。两个私有桶均由迁移创建，如有同名桶先核对用途。
 
 ```powershell
 supabase link --project-ref <测试项目引用>
@@ -101,6 +101,25 @@ Set-Location ..
 | `off` 或未设置 | 暂停新归档。已发出的任务仍可能完成，自动恢复和后台清理继续运行 |
 | `verify` | 对达到 90 天条件的账号执行实际复制和双份回读校验，保留原始数据。成功后临时副本排队清理，同一账号一天后才再次参与 |
 | `active` | 校验和最后一次活跃检查全部成功后，正式切换到冷数据并清理原记录 |
+
+### 限量运行和异常暂停
+
+新归档需要同时满足环境开关与数据库批次授权。迁移后默认没有开放批次。检查目标项目与模式，等待 `ARCHIVE_MODE=verify` 生效后，由数据库管理员在 SQL 编辑器中执行一次以下示例。最后一个参数为 `true` 时优先选择历史答题上报条数多的账号，默认为按最早活动时间排序。每次领取都重新判断 90 天条件。
+
+```sql
+select private_security.start_archive_batch('verify', 10, true);
+```
+
+每批允许 1 至 10 次领取，有效期 30 分钟。定时和手动触发共享配额，同一时间最多一个新归档在执行。恢复优先，不占配额。检查进度时单独运行下面的查询，避免再次发起批次。
+
+```sql
+select mode, max_jobs, claimed, completed, flight is not null as busy, started_at, stopped
+from private_security.archive_batch;
+```
+
+- `limit` 表示已达上限，`empty` 表示本次没有可领取账号。不会自动续批。若需要正式迁移，须单独批准后将环境开关与批次模式均设为 `active`。两者不一致会阻止切换。
+- 归档或恢复报告失败、归档租约超时、用户回访取消、批次过期或触发下方健康阈值时暂停。每次领取与最终切换前都会检查健康状态。归档进程中断时，下次调度在租约过期后释放该代任务并安排回收。监控日志与操作状态应一起检查，网络中断可能延迟状态更新。
+- 需要立即阻止本批继续提交时，执行 `update private_security.archive_batch set stopped='manual' where singleton and stopped is null;`，然后将环境开关调回 `off`。观察到 `busy=false` 后再处理异常。已完成的迁移不会自动回滚，恢复和清理仍然运行。排除问题后只能显式开启新批次。
 
 请在隔离环境用符合条件的测试账号验证完整往返。先用 `verify` 检查定时任务成功且原数据完整，再用 `active` 验证归档、回访、断网重试、D1 故障下的备份恢复及注销清理。不要修改真实用户的活跃时间。测试应包含接近 10 MB 的图文题库和 2,000 题的完整续练记录。关注 Edge Function 的耗时、内存、调用量、文件流量与 D1 的读写量和总容量。
 
