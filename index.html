@@ -1416,49 +1416,48 @@
       </div>
       <p v-else role="status" class="mt-4 text-sm font-bold text-brand-700 dark:text-brand-300">✓ 邮箱已验证</p>
       <p v-if="library.error && !library.emailVerified" role="alert" class="text-sm mt-3 text-rose-600 dark:text-rose-300">{{ library.error }}</p>
-      <div v-if="!library.preview" class="mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 text-sm leading-6 dark:border-indigo-400/25 dark:bg-indigo-950/30">
-        <div class="flex items-center gap-2 font-bold text-indigo-900 dark:text-indigo-200">
-          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round">
-            <path d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4Z"/><path d="M19 1v7m-3.5-3.5h7M20 17v5m-2.5-2.5h5"/>
-          </svg>
-          <h3 class="text-base">用 AI 整理题库</h3>
-        </div>
-        <ol class="mt-2 list-decimal pl-5 space-y-1 text-slate-700 dark:text-slate-200">
-          <li>复制提示词，和原题、参考答案一起发给你常用的 AI。</li>
-          <li>收到文件就直接导入，压缩包不用解压。收到纯文本就全选复制，点“粘贴 JSON”。</li>
-        </ol>
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 mt-3">
-          <button class="flex items-center gap-2 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white font-bold px-3 py-2" @click="banks.copyPrompt">
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none">
-              <rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/>
-            </svg>
-            {{ library.copyStatus==='copied' ? '已复制提示词' : '复制提示词' }}
-          </button>
-          <button class="py-2 text-indigo-800 dark:text-indigo-200 font-bold" :aria-expanded="library.promptOpen" aria-controls="bank-prompt"
-            @click="library.promptOpen=!library.promptOpen">{{ library.promptOpen ? '收起提示词' : '查看提示词' }}</button>
-        </div>
-        <p v-if="library.copyStatus" role="status" class="mt-2 text-indigo-800 dark:text-indigo-200">
-          {{ library.copyStatus==='copied' ? '已复制。请粘贴到 AI 对话中，并附上原题和答案。' : '浏览器未能自动复制，请手动复制下方文字或下载提示词。' }}
-        </p>
-        <div v-show="library.promptOpen" id="bank-prompt" class="mt-2">
-          <textarea data-bank-prompt readonly :value="banks.prompt" aria-label="题库转换提示词" rows="7" @focus="$event.target.select()"
-            class="block w-full rounded-xl p-3 bg-white dark:bg-surface-800 border border-indigo-200 dark:border-slate-600"></textarea>
-          <button class="pt-2 font-bold text-indigo-800 dark:text-indigo-200" @click="banks.template('prompt')">下载提示词 TXT ↓</button>
-        </div>
-        <p class="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">本站不会把题目发给 AI。请先去除个人信息，只提交可外传的资料。</p>
-      </div>
-      <div class="rounded-2xl p-4 bg-brand-50 dark:bg-surface-900 mt-4">
-        <div class="flex flex-wrap justify-between gap-2 items-center">
-          <button class="bank-primary flex-none whitespace-nowrap" :disabled="library.busy || library.list.length>=10" @click="$refs.bankFile.click()">{{ library.emailVerified ? '＋ 导入题库' : '选择文件预览' }}</button>
-          <input ref="bankFile" type="file" hidden multiple accept=".csv,.json,.zip,.jpg,.jpeg,.png,.webp,.svg" @change="banks.select">
-          <button v-if="!library.preview" class="font-bold text-sm text-brand-800 dark:text-brand-300 py-2" :disabled="library.busy || library.list.length>=10"
-            :aria-expanded="library.pasteOpen" aria-controls="bank-paste" @click="banks.togglePaste">{{ library.pasteOpen ? '取消粘贴' : '粘贴 JSON' }}</button>
-        </div>
+      <div class="bank-import mt-4 rounded-2xl p-4 text-sm">
+        <template v-if="!library.preview">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="flex items-center gap-1.5 font-bold">
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round">
+                <path d="m10 3 2.4 6.6L19 12l-6.6 2.4L10 21l-2.4-6.6L1 12l6.6-2.4Z"/><path d="M19 1v7m-3.5-3.5h7M20 17v5m-2.5-2.5h5"/>
+              </svg>
+              用 AI 整理题库
+            </h3>
+            <button class="bank-copy" @click="banks.copyPrompt" aria-live="polite">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none">
+                <path v-if="library.copyStatus==='copied'" d="m4 12 5 5L20 6"/>
+                <g v-else><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16a2 2 0 0 1-1-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2"/></g>
+              </svg>
+              {{ library.copyStatus==='copied' ? '已复制提示词' : '复制提示词' }}
+            </button>
+          </div>
+          <ol class="mt-2 list-decimal pl-5 space-y-1 leading-6">
+            <li>复制提示词，和原题、参考答案等资料一起发送给AI</li>
+            <li>上传或粘贴AI交付的题库</li>
+          </ol>
+          <div v-if="library.copyStatus==='manual'" class="mt-3">
+            <p role="status">浏览器未能自动复制，请手动复制下方文字。</p>
+            <textarea data-bank-prompt readonly :value="banks.prompt" aria-label="题库转换提示词" rows="5" @focus="$event.target.select()" class="bank-input"></textarea>
+          </div>
+          <div class="bank-methods" role="group" aria-label="导入方式">
+            <button class="bank-primary" :disabled="library.busy || library.list.length>=10" @click="$refs.bankFile.click()">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+              上传题库
+            </button>
+            <input ref="bankFile" type="file" hidden multiple accept=".csv,.json,.zip,.jpg,.jpeg,.png,.webp,.svg" @change="banks.select">
+            <button :disabled="library.busy || library.list.length>=10" :aria-expanded="library.pasteOpen" aria-controls="bank-paste" @click="banks.togglePaste">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 4H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2M9 12h6m-6 4h4"/></svg>
+              {{ library.pasteOpen ? '取消粘贴' : '粘贴题库' }}
+            </button>
+          </div>
+        </template>
         <div v-if="library.pasteOpen" id="bank-paste" class="text-sm mt-3">
           <label class="font-bold" for="bank-json">粘贴 AI 返回的完整题库</label>
           <textarea id="bank-json" data-bank-paste v-model="library.pasteText" rows="5" spellcheck="false" autocomplete="off" autocapitalize="off" :disabled="library.busy"
             class="block my-2 w-full rounded-xl p-3 border border-brand-200 bg-white dark:bg-surface-800 dark:border-slate-600"
-            placeholder="粘贴 AI 生成的 JSON 内容" @input="banks.clearImportError" @keydown.ctrl.enter.prevent="banks.previewPaste"></textarea>
+            placeholder="粘贴 AI 交付的完整题库文本" @input="banks.clearImportError" @keydown.ctrl.enter.prevent="banks.previewPaste"></textarea>
           <p class="mb-2 text-xs leading-5 text-slate-600 dark:text-slate-300">适用于纯文字题库。含图请直接选择 AI 生成的压缩包。</p>
           <button class="bank-primary" :disabled="library.busy || !library.pasteText.trim()" @click="banks.previewPaste">校验并预览</button>
         </div>
@@ -1473,11 +1472,7 @@
           <textarea v-if="library.repairStatus==='manual'" data-bank-repair readonly :value="banks.repairPrompt"
             aria-label="题库修复提示词" rows="4" @focus="$event.target.select()" class="bank-input"></textarea>
         </div>
-        <div class="flex flex-wrap gap-x-4 mt-3 font-bold text-sm text-brand-800 dark:text-brand-300">
-          <button aria-label="下载 CSV 模板" @click="banks.template('csv')">CSV 模板 ↓</button>
-          <button aria-label="下载 JSON 模板" @click="banks.template('json')">JSON 模板 ↓</button>
-        </div>
-        <p class="mt-3 text-sm leading-6">每库最多 2,000 题、10 MB，全部题库合计 10 MB（含图片）。支持 CSV、JSON 和 ZIP。</p>
+        <p class="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-300">每库最多 2,000 题，所有题库共用 10 MB（含图片）。支持 JSON、ZIP、CSV。</p>
         <section v-if="library.preview" data-bank-preview class="pt-3">
           <p class="mb-2 text-sm leading-6 text-slate-600 dark:text-slate-300">请对照原题核对题量和答案，尤其是 AI 整理的内容。</p>
           <label class="text-sm font-bold">题库名称<input maxlength="80" v-model="library.title" class="bank-input"></label>

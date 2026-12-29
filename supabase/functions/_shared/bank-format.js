@@ -59,7 +59,7 @@
     check(
       fields.includes("题型") && fields.includes("题干") && fields.includes("答案") &&
         new Set(fields).size === fields.length && fields.every((f) => header.includes(f)),
-      "请使用模板中的列名",
+      "请使用题型、题干、答案等标准列名",
     );
     return rows.map((values, i) => {
       check(values.length === fields.length, "第 " + (i + 2) + " 行列数不匹配");

@@ -86,40 +86,6 @@
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
-  function template(format) {
-    if (format === "prompt") {
-      download(new Blob([root.BankPrompt], { type: "text/plain;charset=utf-8" }), "题库转换提示词.txt");
-      return;
-    }
-    const row = [
-      "q1",
-      "第一章",
-      "单选",
-      "一周有几天？",
-      "五天",
-      "六天",
-      "七天",
-      "八天",
-      "",
-      "",
-      "C",
-      "一周有七天",
-    ];
-    if (format === "json") {
-      const example = Object.fromEntries(row.map((value, i) => [F.header[i], value]));
-      download(
-        new Blob([JSON.stringify(F.normalize([example]), null, 2)], { type: "application/json" }),
-        "私人题库模板.json",
-      );
-      return;
-    }
-    download(
-      new Blob(["\ufeff", F.header.join(","), "\r\n", F.header.map((_, i) => row[i] || "").join(",")], {
-        type: "text/csv;charset=utf-8",
-      }),
-      "私人题库模板.csv",
-    );
-  }
   function archive(book, zip = root.fflate) {
     // Keep the exported sheet within the original manifest's uncompressed size.
     const files = { "questions.json": new TextEncoder().encode(JSON.stringify(book.questions)) };
@@ -150,6 +116,6 @@
     });
     return { questions, close: () => urls.forEach((url) => URL.revokeObjectURL(url)) };
   }
-  root.BankFiles = { read, save, view, template, archive };
+  root.BankFiles = { read, save, view, archive };
   if (typeof module === "object") module.exports = root.BankFiles;
 })(globalThis);

@@ -6,6 +6,12 @@ const zip = require("fflate");
 const q = { id: "a", type: "单选", question_content: "1+1?", options: { A: "1", B: "2" }, answer: "B" };
 const bytes = (text) => new TextEncoder().encode(text);
 
+test("AI conversion uses the two import paths and leaves account quotas to the site", () => {
+  assert.match(prompt, /粘贴题库/);
+  assert.match(prompt, /单库最大 10 MB/);
+  assert.doesNotMatch(prompt, /粘贴 JSON|个人最多|思政刷题助手/);
+});
+
 test("the AI prompt contains an importable example for each supported question type", async () => {
   const sample = prompt.slice(prompt.lastIndexOf("\n[") + 1);
   const read = (text) => IO.read([new File([text], "questions.json")]);

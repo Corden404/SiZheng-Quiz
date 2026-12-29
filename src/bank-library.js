@@ -41,7 +41,6 @@
       error: "",
       title: "",
       preview: null,
-      promptOpen: false,
       copyStatus: "",
       pasteOpen: false,
       pasteText: "",
@@ -96,7 +95,7 @@
     function closePreview() {
       clearImportError();
       state.pasteText = state.copyStatus = "";
-      state.pasteOpen = state.promptOpen = false;
+      state.pasteOpen = false;
       preview?.close();
       preview = pending = null;
       state.preview = null;
@@ -277,7 +276,6 @@
       } catch {
         if (!visible()) return;
         state[key] = "manual";
-        if (!repair) state.promptOpen = true;
         await Vue.nextTick();
         if (visible()) dialog.value.querySelector(repair ? "[data-bank-repair]" : "[data-bank-prompt]")?.select();
       }
@@ -408,7 +406,6 @@
       previewPage,
       refresh: () => run(refresh),
       size: (n) => (n / 1e6).toFixed(3) + " MB",
-      template: (format) => BankFiles.template(format),
     };
   }
   root.BankLibrary = { create, isImageOnlyChoice };

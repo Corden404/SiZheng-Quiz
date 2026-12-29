@@ -289,7 +289,34 @@ body:has(.resume-dialog[open]) {overflow:hidden}
   #app .glass-nav>div:first-child>span:first-child {display:none}
 }
 
-body:has(.image-viewer[open]) {overflow:hidden}
+body:has(.bank-dialog[open],.image-viewer[open]) {overflow:hidden}
+.bank-dialog {overscroll-behavior:contain;scrollbar-width:thin}
+.bank-dialog button:focus-visible {outline:2px solid var(--pine);outline-offset:2px}
+.bank-import {color:var(--ink);background:var(--wash)}
+.bank-import h3,.bank-copy {color:var(--pine)}
+.bank-import ol {color:var(--secondary)}
+.bank-copy,.bank-methods button {
+  display:inline-flex;justify-content:center;align-items:center;gap:6px;
+  min-height:42px;border-radius:11px;font-weight:700;
+}
+.bank-copy,.bank-methods [aria-expanded] {
+  background:var(--paper);color:var(--pine);border:1px solid var(--hairline);
+}
+.bank-copy {font-size:13px;min-height:34px;border-radius:9px;padding:4px 10px}
+.bank-copy:hover,.bank-methods [aria-expanded=true] {border-color:var(--pine)}
+.bank-methods {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.bank-methods button {padding:8px 4px}
+.bank-methods button:disabled {opacity:.55}
+.bank-methods button:enabled:hover {box-shadow:0 2px 6px #14563920}
+@media(max-width:370px) {
+  .bank-dialog {padding-inline:14px}
+  .bank-import {padding-inline:12px}
+  .bank-copy {padding-inline:7px}
+  .bank-copy svg {display:none}
+}
+.bank-methods svg {
+  width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+}
 .image-viewer {
   position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;max-height:none;
   margin:0;padding:0;border:0;overflow:hidden;background:#0b1220;color:#f1f5f9;
