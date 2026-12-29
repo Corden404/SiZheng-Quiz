@@ -1,6 +1,7 @@
 name = "sizheng-cold-store"
 main = "worker.mjs"
 compatibility_date = "2026-03-02"
+compatibility_flags = ["fetch_redirect_error"]
 workers_dev = true
 [vars]
 QUIZ_ARCHIVE_URL = "https://PROJECT_REF.supabase.co/functions/v1/quiz-archive"
