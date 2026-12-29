@@ -68,7 +68,8 @@ test("imported banks are direct subject choices between the built-ins and follow
   assert.doesNotMatch(await render(), /私人题库模板/);
   ui.currentUser.value = { id: "owner" };
   const tabs = await render();
-  assert.match(tabs, /毛概[\s\S]*私人题库模板[\s\S]*马原[\s\S]*我的题库/);
+  assert.match(tabs, /毛概[\s\S]*私人题库模板[\s\S]*马原/);
+  assert.doesNotMatch(tabs, /我的题库/);
   assert.equal(calls.length, 0);
   await ui.chooseSubject(bank.id);
   assert.deepEqual(calls, [["read", bank.id]]);

@@ -61,7 +61,12 @@ test("practice controls do not repeat the filter summary and reset stays accessi
   const home = html.slice(html.indexOf("<!-- 科目切换 Tab -->"), html.indexOf("<!-- 2. 刷题页面"));
   assert.doesNotMatch(home, /poolSize|modeLabels|selectedQuestionTagSummary|种题型/);
   assert.doesNotMatch(home, /study-footer/);
-  assert.match(html, /id="home-tools-list"[^>]*>\s*<button @click="resetFilters">重置筛选<\/button>/);
+  const profile = html.match(/<dialog[^>]*id="profile-panel"[\s\S]*?<\/dialog>/)[0];
+  assert.match(profile, /resetFilters\(\)"[\s\S]*重置筛选/);
+  for (const label of ["我的题库", "我的收藏", "账号管理", "恢复新练习提醒", "使用指南", "使用说明", "更新记录", "隐私与免责声明", "退出登录"]) {
+    assert.ok(profile.includes(label), label);
+  }
+  assert.doesNotMatch(html, /home-tools-list|showUserMenu|more-trigger/);
 });
 
 test("fetches global IDs before shared tag filtering and randomization", () => {

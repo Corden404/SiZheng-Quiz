@@ -986,73 +986,80 @@
               clip-rule="evenodd"></path>
           </svg>
         </a>
-        <div v-if="status === 'setup'" class="home-tools"
-          @keydown.esc.stop="homeTools = false; $refs.moreTrigger.focus()"
-          @focusout="$event.relatedTarget && !$event.currentTarget.contains($event.relatedTarget) && (homeTools = false)">
-          <button ref="moreTrigger" class="more-trigger" aria-label="更多" title="更多"
-            aria-controls="home-tools-list" :aria-expanded="homeTools" @click="homeTools = !homeTools">
-            <svg width="20" height="20" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor">
-              <circle cx="4" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="20" cy="12" r="2"/>
-            </svg>
-          </button>
-          <div v-if="homeTools" class="fixed inset-0 z-40" @click="homeTools = false"></div>
-          <div v-show="homeTools" id="home-tools-list" @click="homeTools = false">
-            <button @click="resetFilters">重置筛选</button>
-            <button v-if="homeTools && replacementHidden()" @click="restoreReminder">恢复新练习提醒</button>
-            <button @click="startGuide">使用指南</button>
-            <button @click="showIntro">使用说明</button>
-            <button @click="showUpdateLogs = true">更新记录</button>
-            <a href="privacy.html" target="_blank" rel="noopener">隐私与免责声明</a>
-          </div>
-        </div>
-        <button v-else @click="showUpdateLogs = true"
-          class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition text-slate-500 dark:text-slate-400 flex items-center justify-center relative"
-          title="更新记录">
-          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-          </svg>
+        <button class="profile-trigger" title="个人中心" aria-label="个人中心" aria-haspopup="dialog" aria-controls="profile-panel"
+          :disabled="isAuthTransitioning || !!library.opening" @click="openProfile">
+          <template v-if="currentUser">
+            <span class="profile-avatar">{{ currentUser.email?.charAt(0).toUpperCase() || 'U' }}</span>
+            <span class="hidden sm:block max-w-40 truncate text-sm font-semibold">{{ currentUser.email?.split('@')[0] || '用户' }}</span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </template>
+          <template v-else><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 3h4l.7 2.3 2 .9L19 5l2 3.5-1.7 1.8v3.4l1.7 1.8-2 3.5-2.3-1.2-2 .9L14 21h-4l-.7-2.3-2-.9L5 19l-2-3.5 1.7-1.8v-3.4L3 8.5 5 5l2.3 1.2 2-.9z"/></svg></template>
         </button>
-        <template v-if="currentUser">
-          <div class="relative">
-            <button @click="showUserMenu = !showUserMenu"
-              class="flex items-center gap-2 px-3 py-1.5 rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition">
-              <span
-                class="w-7 h-7 rounded-full bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center text-white text-xs font-bold">{{
-                currentUser?.email?.charAt(0).toUpperCase() || 'U' }}</span>
-              <span class="text-sm font-semibold text-slate-700 dark:text-slate-200 hidden sm:inline">{{
-                currentUser?.email?.split('@')[0] || '用户' }}</span>
-              <svg class="w-3 h-3 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                stroke-width="2.5">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <!-- Click-outside overlay -->
-            <div v-if="showUserMenu" class="fixed inset-0 z-40" @click="showUserMenu = false"></div>
-            <div v-show="showUserMenu"
-              class="absolute right-0 top-full mt-2 w-44 bg-white dark:bg-surface-800 rounded-xl shadow-xl border border-slate-200 dark:border-slate-700/60 py-2 z-50">
-              <button @click="showAccountModal = true; showUserMenu = false"
-                class="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 transition flex items-center gap-2 font-medium">
-                ⚙️ 账号管理
-              </button>
-              <button @click="openBookmarks" :disabled="publicNoteBusy"
-                class="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 dark:hover:bg-slate-700/60 text-slate-600 dark:text-slate-300 font-medium">
-                🔖 我的收藏
-              </button>
-              <button @click="logout(); showUserMenu = false"
-                class="w-full text-left px-4 py-2.5 text-sm hover:bg-red-50 dark:hover:bg-red-900/20 text-red-500 dark:text-red-400 transition flex items-center gap-2 font-medium">
-                🚪 退出登录
-              </button>
-            </div>
-          </div>
-        </template>
-        <template v-else>
-          <button @click="openAuthModal('login')"
-            class="nav-auth-button text-sm bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold whitespace-nowrap btn-float">
-            登录 / 注册
-          </button>
-        </template>
+        <button v-if="!currentUser" @click="openAuthModal('login')"
+          class="nav-auth-button text-sm bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-xl transition shadow-sm font-bold whitespace-nowrap btn-float">
+          登录 / 注册
+        </button>
       </div>
     </div>
+
+    <dialog v-cloak id="profile-panel" ref="profileDialog" class="profile-panel" aria-labelledby="profile-title"
+      @click.self="profileDialog.close()" @keydown.stop>
+      <div class="profile-body">
+        <header>
+          <span class="profile-avatar">{{ currentUser ? currentUser.email?.charAt(0).toUpperCase() || 'U' : '访' }}</span>
+          <div class="min-w-0 flex-1">
+            <h2 id="profile-title">个人中心</h2>
+            <p class="truncate">{{ currentUser?.email || '访客模式' }}</p>
+          </div>
+          <button class="profile-close" aria-label="关闭个人中心" autofocus @click="profileDialog.close()"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+        </header>
+        <div class="profile-shortcuts" v-if="status === 'setup' || currentUser">
+          <button v-if="status === 'setup'" :disabled="library.busy" aria-haspopup="dialog"
+            @click="profileDialog.close(); currentUser ? banks.show() : openAuthModal('login')">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h5v16H4zM9 4h4v16H9zM13 5l4-1 4 15-4 1zM5 8h3"/></svg>
+            我的题库
+          </button>
+          <button v-if="currentUser" aria-haspopup="dialog" :disabled="publicNoteBusy" @click="profileDialog.close(); openBookmarks()">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3h12a1 1 0 0 1 1 1v17l-7-5-7 5V4a1 1 0 0 1 1-1Z"/></svg>
+            我的收藏
+          </button>
+          <button v-else aria-haspopup="dialog" @click="profileDialog.close(); openAuthModal('login')">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h12m-5-5 5 5-5 5"/></svg>
+            登录 / 注册
+          </button>
+        </div>
+        <div class="profile-list">
+          <button v-if="currentUser" @click="profileDialog.close(); showAccountModal = true">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M10 3h4l.7 2.3 2 .9L19 5l2 3.5-1.7 1.8v3.4l1.7 1.8-2 3.5-2.3-1.2-2 .9L14 21h-4l-.7-2.3-2-.9L5 19l-2-3.5 1.7-1.8v-3.4L3 8.5 5 5l2.3 1.2 2-.9z"/></svg>账号管理
+          </button>
+          <template v-if="status === 'setup'">
+            <button @click="profileDialog.close(); resetFilters()">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></svg>重置筛选
+            </button>
+            <button v-if="canRestoreReminder" @click="profileDialog.close(); restoreReminder()">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM10 21h4"/></svg>恢复新练习提醒
+            </button>
+          </template>
+        </div>
+        <div class="profile-list">
+          <button v-if="status === 'setup'" @click="profileDialog.close(); startGuide()">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/></svg>使用指南
+          </button>
+          <button @click="profileDialog.close(); showIntro()">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.4 1-2 1.5-2 2.8m0 3h.01"/></svg>使用说明
+          </button>
+          <button @click="profileDialog.close(); showUpdateLogs = true">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>更新记录
+          </button>
+          <a href="privacy.html" target="_blank" rel="noopener" @click="profileDialog.close()">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3 4 6v5q0 7 8 10 8-3 8-10V6zM9 12l2 2 4-5"/></svg>隐私与免责声明
+          </a>
+        </div>
+        <button v-if="currentUser" class="profile-logout" @click="profileDialog.close(); logout()">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg>退出登录
+        </button>
+      </div>
+    </dialog>
 
     <aside v-cloak v-if="storageWarning || (currentUser && (syncLabels[syncState] || Object.keys(noteConflicts).length))"
       class="mb-3 text-xs text-slate-600 dark:text-slate-300">
@@ -1179,7 +1186,7 @@
           <h2 class="text-xl sm:text-2xl font-extrabold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <span>📅</span> 更新记录
           </h2>
-          <button @click="showUpdateLogs = false"
+          <button @click="showUpdateLogs = false" aria-label="关闭更新记录"
             class="w-8 h-8 flex items-center justify-center rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 dark:hover:bg-slate-600 text-slate-500 transition-colors">
             <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -1358,7 +1365,7 @@
               class="text-blue-500 hover:underline whitespace-nowrap">support@scau-test.top</a>
           </div>
         </div>
-        <button @click="showAccountModal = false; cancelDelete()"
+        <button @click="showAccountModal = false; cancelDelete()" aria-label="关闭账号管理"
           class="absolute top-3 right-4 text-gray-400 hover:text-gray-800 dark:hover:text-gray-200 font-bold text-2xl transition">
           &times;
         </button>
@@ -1596,8 +1603,6 @@
             <span v-else-if="sessionViews[tab.id]?.snapshot && currentSubject !== tab.id"
               aria-hidden="true" class="ml-1 text-xs font-bold text-brand-700 dark:text-brand-300">可续练</span>
           </button>
-          <button aria-haspopup="dialog" @click="currentUser ? banks.show() : openAuthModal('login')"
-            class="px-2 sm:px-6 py-2.5 rounded-xl text-sm sm:text-base flex-auto sm:flex-none whitespace-nowrap text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 font-medium">我的题库</button>
         </div>
       </div>
 
@@ -2604,7 +2609,7 @@
           const isDark = ref(false);
           const showAnnouncement = ref(false);
           const showUpdateLogs = ref(false);
-          const homeTools = ref(false);
+
           const showExportModal = ref(false);
 
           // 统一管理的公告列表 (按时间倒序排列)
@@ -2619,7 +2624,7 @@
               <p class="mb-3"><strong>「学习进度」</strong>用折线图对比各章错题率，用柱形图展示完成率。选中章节即可重练错题或补做未答题。</p>
               <p class="mb-3">结算页新增<strong>「重练本轮错题」</strong>和<strong>「继续未答题」</strong>，可按原题序集中复习。</p>
               <p class="mb-3"><strong>解题广场</strong>支持搜索、排序和收藏解析。已保存的私人笔记随账号同步，只有主动发布后才会公开，也可以随时撤回。</p>
-              <p class="mb-3">首页会按科目记住筛选条件。点右上角<strong>「更多」</strong>可重置筛选、查看使用指南或恢复新练习提醒。</p>
+              <p class="mb-3">首页会按科目记住筛选条件。点右上角头像或设置图标打开<strong>「个人中心」</strong>可重置筛选、查看使用指南或恢复新练习提醒。</p>
               <p>顺序练习现在按首页的章节顺序出题。题库缓存完成后，断网也能继续练习。</p>
             `
             },
@@ -2902,6 +2907,7 @@
           let prepareController;
           let lastCheck=0, removeReturnCheck;
           const stopAccount=()=>{
+            profileDialog.value?.close();
             prepareController?.abort();
             prepareController=null;
             if(library.selected) loadSubjectData(window.QUESTIONS_DATA?.length ? "maogai" : "mayuan");
@@ -3398,7 +3404,12 @@
           };
 
           const showAccountModal = ref(false);
-          const showUserMenu = ref(false);
+          const profileDialog = ref(null);
+          const canRestoreReminder = ref(false);
+          const openProfile = () => {
+            canRestoreReminder.value = replacementHidden();
+            profileDialog.value.showModal();
+          };
           const isDeletingAccount = ref(false);
           const isDeletingAccountRequest = ref(false);
           const deleteCountdown = ref(5);
@@ -4409,7 +4420,7 @@
             showAuth.value ||
             showAccountModal.value ||
             plaza.value.scope === "saved" ||
-            showUserMenu.value;
+            profileDialog.value?.open;
 
           const handleQuizKeydown = (event) => {
             const action = KeyboardShortcuts.resolveQuizKeyboardAction({
@@ -4968,7 +4979,6 @@
 
           const openBookmarks = () => {
             if (isAuthTransitioning.value || !currentUser.value || publicNoteBusy.value || plaza.value.scope === "saved") return;
-            showUserMenu.value = false;
             plaza.value = { ...newPlaza("saved"), previous: plaza.value };
             nextTick(() => bookmarkDialog.value?.showModal());
             fetchPublicNotes();
@@ -5337,7 +5347,7 @@
             if (status.value === "quiz") saveRound();
           }, { deep: true });
           watch(status, (next, before) => {
-            homeTools.value = false;
+            profileDialog.value?.close();
             if (!round || isAuthTransitioning.value) return;
             if (next === "quiz") {
               saveRound();
@@ -5485,7 +5495,7 @@
             toggleNoteArea,
             deleteAccount,
             showAccountModal,
-            showUserMenu,
+            profileDialog, openProfile, canRestoreReminder,
             isDeletingAccount,
             isDeletingAccountRequest,
             deleteCountdown,
@@ -5510,7 +5520,7 @@
             toastInfo,
             showAnnouncement,
             closeAnnouncement,
-            showUpdateLogs, homeTools,
+            showUpdateLogs,
             showExportModal,
             announcementsList,
             currentAnnouncement,
