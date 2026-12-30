@@ -287,6 +287,18 @@
         views[subject].snapshot.bank === assets[subject]?.hash)
       .sort((a, b) => views[b].updatedAt - views[a].updatedAt)[0];
   }
-  const api = { init, launch, save, load, snapshot, restore, changed, receive, seal, open, preferredSubject };
+  // A slow bank may arrive after the homepage is usable. Never undo a visitor's choice.
+  async function whenReady(request, page, select) {
+    const events = ["pointerdown", "keydown", "click", "input"];
+    let untouched = true;
+    const cancel = () => { untouched = false; };
+    for (const event of events) page.addEventListener(event, cancel, true);
+    try {
+      if (await request && untouched) select();
+    } finally {
+      for (const event of events) page.removeEventListener(event, cancel, true);
+    }
+  }
+  const api = { init, launch, save, load, snapshot, restore, changed, receive, seal, open, preferredSubject, whenReady };
   return api;
 });

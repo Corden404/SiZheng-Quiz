@@ -150,3 +150,15 @@ test("the newest compatible guest practice is selected after upgrade", () => {
   views.mayuan.snapshot = null;
   assert.equal(upgrade.preferredSubject(views, banks), undefined);
 });
+
+test("a late bank is selected only while the restored homepage is untouched", async () => {
+  for (const event of ["pointerdown", "keydown", "click", "input", null]) {
+    const page = new EventTarget();
+    let selected = false;
+    const ready = upgrade.whenReady(Promise.resolve(true), page, () => { selected = true; });
+    if (event) page.dispatchEvent(new Event(event));
+    await ready;
+    assert.equal(selected, !event);
+  }
+  await upgrade.whenReady(Promise.resolve(false), new EventTarget(), () => assert.fail("bank unavailable"));
+});
