@@ -147,6 +147,7 @@
       },
       setItem(key, value) {
         try {
+          window.GuestUpgrade?.changed(window, key);
           window.localStorage.setItem(key, value);
           fallback.delete(key);
           return true;
@@ -158,6 +159,7 @@
       },
       removeItem(key) {
         try {
+          window.GuestUpgrade?.changed(window, key);
           window.localStorage.removeItem(key);
           fallback.delete(key);
         } catch {
@@ -279,7 +281,7 @@
         available(key, ok);
         if (!ok) throw new Error(key);
       })).catch(() => {});
-      await Promise.all([vue.then(ok => available("vue", ok)), firstBank]);
+      await Promise.all([vue.then(ok => available("vue", ok)), firstBank, window.GuestUpgrade?.ready]);
       if (canStart(missing)) return mountQuiz(mount);
       showFailure(missing);
       retryMissing(missing, mount);

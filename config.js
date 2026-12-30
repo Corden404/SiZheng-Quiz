@@ -25,7 +25,11 @@
       // If storage is unavailable, leave the choice to the visitor.
     }
     // Never copy arbitrary URL parameters, tokens or fragments from HTTP.
-    if (!hasRecords) window.location.replace(primary + "/");
+    let upgraded = false;
+    try { upgraded = window.localStorage.getItem("quiz_guest_upgraded") === "1"; } catch {}
+    if (!hasRecords || (upgraded && window.location.search !== "?previous")) {
+      window.location.replace(primary + "/");
+    }
   }
   const allow = site?.environment === "production"
     ? production.includes(origin)
