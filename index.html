@@ -3416,6 +3416,14 @@
             }
             const initial = window.QUESTIONS_DATA?.length ? "maogai" : "mayuan";
             loadSubjectData(restored && bankState.value[restored] === "ready" ? restored : initial);
+            if (restored && bankState.value[restored] === "loading") {
+              window.GuestUpgrade.whenReady(QuizBoot.banks[restored], document, () => {
+                if (status.value === "setup" && !currentUser.value && !isAuthTransitioning.value &&
+                    !isStartingQuiz.value && currentSubject.value === initial && upgradeState.value === "done") {
+                  loadSubjectData(restored);
+                }
+              });
+            }
 
             // 初步渲染已经可以解除全局等待，提升体验感受
             isGlobalLoading.value = false;
