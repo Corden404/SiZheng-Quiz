@@ -59,6 +59,7 @@ for (const [key, pkg, file] of [
   if (key !== "guideStyle") notices.push(pkg + "@" + version, read(dir + (pkg === "driver.js" ? "license" : "LICENSE")));
 }
 notices.push("fflate@"+devDependencies.fflate, read("node_modules/fflate/LICENSE"));
+notices.push("tweetnacl@" + devDependencies.tweetnacl, read("node_modules/tweetnacl/LICENSE"));
 write("vendor/LICENSES.txt", notices.join("\n\n"));
 fs.copyFileSync("node_modules/html2pdf.js/dist/html2pdf.bundle.min.js.LICENSE.txt", "dist/vendor/html2pdf.bundle.min.js.LICENSE.txt");
 // Progress normalization needs both ID sets even if only one bank has loaded.
@@ -72,11 +73,17 @@ const html = read("index.html")
     (site.environment === "test" ? '\n  <meta name="robots" content="noindex,nofollow">' : ""))
   .replace('<script src="./config.js"></script>', () => "<script>\n" + site.script + "\n</script>")
   .replace('<link rel="stylesheet" href="style.css">', () => "<style>" + read("style.css") + "</style>")
-  .replace(/<script src="((?:\.\/)?(?:src\/[\w-]+|node_modules\/fflate\/umd\/index|supabase\/functions\/_shared\/bank-format|dist\/manifest)\.js)(?:\?[^"]*)?"><\/script>/g,
+  .replace(/<script src="((?:\.\/)?(?:src\/[\w-]+|node_modules\/(?:fflate\/umd\/index|tweetnacl\/nacl-fast\.min)|supabase\/functions\/_shared\/bank-format|dist\/manifest)\.js)(?:\?[^"]*)?"><\/script>/g,
     (_, path) => "<script>\n" + read(path).replace(/<\/script/gi, "<\\/script") + "\n</script>");
 if (/<script src=|rel="stylesheet"/.test(html)) throw Error("Unexpected blocking dependency in homepage");
 const revisionId = createHash("sha256").update(html).digest("hex").slice(0, 24);
 const paths = Object.values(assets).map(asset => asset.path);
 write("index.html", html.replace("</head>", '<script>window.quizOffline = "' + revisionId + '";</script>\n</head>'));
+// The POST response runs only the local restore code, before any account or analytics script.
+const receiver = ["dist/manifest.js", "node_modules/fflate/umd/index.js", "node_modules/tweetnacl/nacl-fast.min.js",
+  "src/quiz-session.js", "src/study-records.js", "src/user-data-security.js", "src/guest-upgrade.js"];
+write("guest-receiver.html", read("src/guest-receiver.html")
+  .replace("BUILD_ENV", site.environment)
+  .replace("/* restore */", () => receiver.map(path => read(path).replace(/<\/script/gi, "<\\/script")).join("\n;\n")));
 write("sw.js", "const revision = " + JSON.stringify(revisionId) + ";\n" +
   "const paths = " + JSON.stringify(paths) + ";\n" + read("src/offline-worker.js"));
