@@ -77,6 +77,23 @@ test("only an exact acknowledgement skips the upgrade prompt and the old copy is
   assert.deepEqual(open("quiz_upgrade_ack=" + id, "?previous"), []);
 });
 
+test("a cached HTTP page rechecks the receipt on return without clearing or forwarding anything", () => {
+  const id = "a".repeat(32), events = {}, redirects = [];
+  const location = new URL("http://scau-test.top/?source=wx#quiz");
+  location.replace = target => redirects.push(target);
+  const storage = { "quiz_results_v1:guest": "old", getItem: key => key === "quiz_guest_upgrade" ? id : null };
+  const window = { location, localStorage: storage, document: { cookie: "" },
+    addEventListener: (name, fn) => { events[name] = fn; } };
+  vm.runInNewContext(main.script, { window });
+  events.pageshow({ persisted: true });
+  window.document.cookie = "quiz_upgrade_ack=" + id;
+  events.pageshow({ persisted: false });
+  assert.deepEqual(redirects, []);
+  events.pageshow({ persisted: true });
+  assert.deepEqual(redirects, [live + "/"]);
+  assert.equal(storage["quiz_results_v1:guest"], "old");
+});
+
 test("only an explicit main build receives the production configuration", () => {
   assert.equal(main.environment, "production");
   assert.equal(testSite.environment, "test");

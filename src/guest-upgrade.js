@@ -105,7 +105,9 @@
             JSON.stringify(dest[at].drafts || {}) !== JSON.stringify(drafts)) return "conflict";
         continue;
       }
-      next[at] = JSON.stringify({ revision: 0, snapshot: round, drafts, pending: null, updatedAt: Date.now() });
+      const updatedAt = Number.isSafeInteger(incoming.updatedAt) && incoming.updatedAt > 0
+        ? Math.min(incoming.updatedAt, Date.now()) : 0;
+      next[at] = JSON.stringify({ revision: 0, snapshot: round, drafts, pending: null, updatedAt });
     }
 
     const written = [];
@@ -217,7 +219,9 @@
       try { win.document.cookie = "quiz_upgrade_ack=" + id + "; Path=/; SameSite=Lax; Max-Age=31536000"; } catch {}
     }
     try { win.sessionStorage.setItem(receipt, result); } catch {}
-    win.location.replace(result === "done" && login ? "/?auth=login" : "/");
+    // Fetch a fresh homepage without deleting practice, settings or login data.
+    const fresh = "/?upgrade=refresh-" + Date.now();
+    win.location.replace(result !== "done" ? "/" : login ? "/?auth=login" : fresh);
     return result;
   }
 
@@ -243,6 +247,9 @@
       return;
     }
     if (!allowed(win)) return;
+    if (/^\?upgrade=refresh-\d+$/.test(win.location.search)) {
+      win.history.replaceState(null, "", "/");
+    }
     if (win.location.search === "?upgrade=choose") {
       win.history.replaceState(null, "", "/");
       api.result = "choose";
@@ -274,6 +281,12 @@
     const { id } = JSON.parse(data);
     return finish(win, apply(win, data), id, false);
   }
-  const api = { init, launch, save, load, snapshot, restore, changed, receive, seal, open };
+  function preferredSubject(views, assets) {
+    return sessions.subjects
+      .filter(subject => views[subject]?.snapshot && !views[subject].invalid &&
+        views[subject].snapshot.bank === assets[subject]?.hash)
+      .sort((a, b) => views[b].updatedAt - views[a].updatedAt)[0];
+  }
+  const api = { init, launch, save, load, snapshot, restore, changed, receive, seal, open, preferredSubject };
   return api;
 });
