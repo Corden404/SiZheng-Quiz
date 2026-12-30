@@ -118,3 +118,35 @@ test("unsupported questions and overlong notes never produce a misleading succes
     assert.throws(() => upgrade.restore(disk(), data, ids, assets));
   }
 });
+
+test("the refreshed homepage requires a receipt and consumes it only once", () => {
+  const routes = [], id = "c".repeat(32);
+  const win = { location: { origin: "https://scau-test.top", replace: url => routes.push(url) },
+    APP_CONFIG: { environment: "production" }, history: { replaceState: (_, __, path) => routes.push(path) },
+    document: {}, localStorage: disk(), sessionStorage: disk(), quizAssets: assets, quizQuestionIds: [...ids] };
+  win.top = win;
+  const { box, key } = upgrade.seal(JSON.stringify({ id, login: false, data: upgrade.snapshot(sample()) }));
+  assert.equal(upgrade.receive(win, box, "#k=" + key, "production"), "done");
+  assert.match(routes[0], /^\/\?upgrade=refresh-\d+$/);
+  win.location.search = routes[0].slice(1);
+  upgrade.init(win);
+  assert.equal(routes[1], "/");
+  assert.equal(upgrade.result, "done");
+  delete upgrade.result;
+  upgrade.init(win);
+  assert.equal(upgrade.result, undefined);
+  assert.deepEqual(win.localStorage.read(round).drafts, practice.drafts);
+});
+
+test("the newest compatible guest practice is selected after upgrade", () => {
+  const banks = { ...assets, maogai: { hash: "y".repeat(64) } };
+  const views = { mayuan: { ...practice, updatedAt: 200 },
+    maogai: { snapshot: { bank: banks.maogai.hash }, updatedAt: 100 } };
+  assert.equal(upgrade.preferredSubject(views, banks), "mayuan");
+  views.maogai.updatedAt = 300;
+  assert.equal(upgrade.preferredSubject(views, banks), "maogai");
+  views.maogai.invalid = true;
+  assert.equal(upgrade.preferredSubject(views, banks), "mayuan");
+  views.mayuan.snapshot = null;
+  assert.equal(upgrade.preferredSubject(views, banks), undefined);
+});

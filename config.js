@@ -28,13 +28,20 @@
       // If storage is unavailable, leave the choice to the visitor.
     }
     // Never copy arbitrary URL parameters, tokens or fragments from HTTP.
-    let upgraded = false;
-    try {
-      const id = window.localStorage.getItem("quiz_guest_upgrade");
-      upgraded = /^[a-f0-9]{32}$/.test(id) && window.document.cookie.split(/;\s*/).includes("quiz_upgrade_ack=" + id);
-    } catch {}
-    if (!hasRecords || (upgraded && window.location.search !== "?previous")) {
+    const confirmed = () => {
+      if (window.location.search === "?previous") return false;
+      try {
+        const id = window.localStorage.getItem("quiz_guest_upgrade");
+        return /^[a-f0-9]{32}$/.test(id) && window.document.cookie.split(/;\s*/).includes("quiz_upgrade_ack=" + id);
+      } catch { return false; }
+    };
+    if (!hasRecords || confirmed()) {
       window.location.replace(target + "/");
+    } else {
+      // WeChat can restore the old document without running its scripts again.
+      window.addEventListener?.("pageshow", event => {
+        if (event.persisted && confirmed()) window.location.replace(target + "/");
+      });
     }
   }
   const allow = site?.environment === "production"

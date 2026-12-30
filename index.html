@@ -1094,7 +1094,28 @@
       </div>
     </div>
 
-    <section v-cloak v-if="upgradeState && status === 'setup'" role="status"
+    <dialog v-cloak v-if="secureLogin" ref="upgradeDialog" class="upgrade-dialog"
+      aria-labelledby="upgrade-title" aria-describedby="upgrade-description"
+      @cancel="upgradeState === 'working' && $event.preventDefault()" @close="upgradeOpen = false">
+      <div class="upgrade-symbol" aria-hidden="true">
+        <svg class="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="m5 11 7-7 7 7M5 20l7-7 7 7"/>
+        </svg>
+      </div>
+      <h2 id="upgrade-title" tabindex="-1" autofocus>网站更新啦！</h2>
+      <p id="upgrade-description">新版支持导入私人题库。<br>刷新后，错题、笔记和练习进度都会保留。</p>
+      <button class="btn-cta" :disabled="upgradeState === 'working'" @click="startUpgrade(false)" aria-live="polite">
+        <svg aria-hidden="true" :class="{ 'animate-spin': upgradeState === 'working' }"
+          class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 10a8 8 0 0 0-14-3L3 10m0-5v5h5M4 14a8 8 0 0 0 14 3l3-3m0 5v-5h-5"/>
+        </svg>
+        {{ upgradeState === 'working' ? '正在保留学习记录…' : '刷新缓存并升级' }}
+      </button>
+      <button class="mt-1 px-6" :disabled="upgradeState === 'working'" @click="upgradeDialog.close()">稍后再说</button>
+    </dialog>
+    <section v-cloak v-if="!upgradeOpen && upgradeState && status === 'setup'" role="status"
       class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-slate-800 dark:text-emerald-100">
       <template v-if="upgradeState === 'offer' || upgradeState === 'working'">
         <div class="flex items-center gap-2">
@@ -1107,7 +1128,7 @@
         </div>
         <button class="rounded-xl bg-emerald-700 px-4 py-2 font-bold text-white hover:bg-emerald-800 disabled:opacity-70"
           :disabled="upgradeState === 'working'" @click="startUpgrade(false)">
-          {{ upgradeState === 'working' ? '正在升级…' : '立即升级' }}
+          {{ upgradeState === 'working' ? '正在升级…' : '刷新缓存并升级' }}
         </button>
       </template>
       <template v-else-if="upgradeState === 'failed' || upgradeState === 'large'">
@@ -3387,7 +3408,14 @@
             migrateLegacyProgress(localStorage);
             userProgress.value = readProgress(localStorage, null);
 
-            loadSubjectData(window.QUESTIONS_DATA?.length ? "maogai" : "mayuan");
+            const restored = upgradeState.value === "done" &&
+              window.GuestUpgrade.preferredSubject(sessionViews.value, window.quizAssets);
+            if (restored && bankState.value[restored] === "loading") {
+              // Never block a usable homepage indefinitely on a slower second bank.
+              await Promise.race([QuizBoot.banks[restored], new Promise(resolve => setTimeout(resolve, 1500))]);
+            }
+            const initial = window.QUESTIONS_DATA?.length ? "maogai" : "mayuan";
+            loadSubjectData(restored && bankState.value[restored] === "ready" ? restored : initial);
 
             // 初步渲染已经可以解除全局等待，提升体验感受
             isGlobalLoading.value = false;
@@ -3450,8 +3478,19 @@
 
           const secureLogin = window.APP_CONFIG?.secureLogin;
           const upgradeState = ref(window.GuestUpgrade?.result || (secureLogin ? "offer" : ""));
+          const upgradeDialog = ref(null);
+          const upgradeOpen = ref(false);
           let upgradeTimeout;
           if (secureLogin) {
+            onMounted(() => {
+              const dialog = upgradeDialog.value;
+              if (upgradeState.value !== "offer" || status.value !== "setup" || !dialog?.showModal) return;
+              dialog.showModal();
+              upgradeOpen.value = true;
+            });
+            watch(upgradeState, value => {
+              if (value !== "working" && upgradeDialog.value?.open) upgradeDialog.value.close();
+            });
             const returned = () => {
               if (upgradeState.value === "working") upgradeState.value = "failed";
             };
@@ -5782,7 +5821,7 @@
             // 暴露认证相关的变量和方法给模板
             siteEnvironment: window.APP_CONFIG?.environment || "guest",
             secureLogin,
-            upgradeState, startUpgrade, saveUpgrade, loadUpgrade,
+            upgradeDialog, upgradeOpen, upgradeState, startUpgrade, saveUpgrade, loadUpgrade,
             currentUser,
             retryStorage, copyNote,
             userProgress, storageWarning, syncState, syncLabels, noteConflicts, resolveNote, restoreCloudProgress,

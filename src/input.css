@@ -12,6 +12,29 @@
   --paper: #161f30; --ink: #edf7f4; --secondary: #a9bdc9; --hairline: #334155;
   --wash: #123c37; --pine: #70e4b8; --accent: #35c798; --track: #324458;
 }
+.upgrade-dialog {
+  width:min(390px,calc(100vw - 36px)); max-height:90vh; max-height:90dvh;
+  padding:30px 24px 14px; margin:auto; border-radius:26px; color:var(--ink);
+  background:radial-gradient(ellipse 75% 125px at 50% 0,var(--wash),transparent),var(--paper);
+  box-shadow:0 24px 80px #081e2840; text-align:center; overscroll-behavior:contain;
+}
+.upgrade-dialog:not([open]) {display:none}
+.upgrade-dialog::backdrop {background:#061b27a6; backdrop-filter:blur(4px)}
+body:has(.upgrade-dialog[open]) {overflow:hidden}
+.upgrade-dialog .upgrade-symbol {
+  display:grid; place-items:center; margin:0 auto 16px; width:60px; height:60px;
+  border-radius:19px; color:white; background:linear-gradient(140deg,#19b582,#067454);
+  box-shadow:0 8px 18px #05966930;
+}
+.upgrade-dialog h2 {font-size:22px; font-weight:800; outline:none}
+.upgrade-dialog p {font-size:15px; margin:10px 0 22px; line-height:1.75; color:var(--secondary)}
+.upgrade-dialog button {min-height:46px; font-size:15px; color:var(--secondary)}
+.upgrade-dialog .btn-cta {
+  display:flex; align-items:center; justify-content:center; gap:9px; width:100%; min-height:52px;
+  font-size:17px; font-weight:700; border-radius:15px; color:#fff; background:#087957;
+}
+.upgrade-dialog .btn-cta:focus-visible {outline:3px solid var(--accent); outline-offset:3px}
+.upgrade-dialog button.btn-cta:disabled {background:#266958; color:#fff; opacity:1}
 .study-dialog {
   --mistake: #c95822; --mistake-soft: #fff1e6; --column: #b9e6d5; --column-active:#70ccaa;
   color:var(--ink); background:var(--paper); font-variant-numeric:tabular-nums;
