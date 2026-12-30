@@ -8,6 +8,7 @@
   <!-- 自定义图标 -->
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="stylesheet" href="style.css">
+  <script src="./config.js"></script>
   <script src="dist/manifest.js"></script>
   <script src="src/quiz-loader.js"></script>
   <style>
@@ -1095,7 +1096,12 @@
 
     <p v-cloak v-if="siteEnvironment !== 'production'" role="status"
       class="mb-3 rounded-xl bg-amber-50 px-4 py-2 text-center text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-      {{ siteEnvironment === 'test' ? '测试环境 · 账号和进度与正式站分开，请使用测试账号。' : '当前仅限访客练习，进度只保存在此浏览器。' }}
+      <template v-if="secureLogin">
+        这里可以继续访客练习。切换到安全站后，本机访客进度不会自动转移。
+        <a :href="secureLogin" referrerpolicy="no-referrer" class="inline-block font-bold underline">前往安全站登录</a>
+      </template>
+      <template v-else-if="siteEnvironment === 'test'">测试环境 · 账号和进度与正式站分开，请使用测试账号。</template>
+      <template v-else>当前仅限访客练习，进度只保存在此浏览器。</template>
     </p>
     <!-- ✨ 顶部导航栏 (Redesigned) -->
     <div v-cloak
@@ -2642,7 +2648,6 @@
     </div>
   </div>
 
-  <script src="./config.js"></script>
   <script src="./src/answer-sheet.js"></script>
   <script src="./node_modules/fflate/umd/index.js"></script>
   <script src="./supabase/functions/_shared/bank-format.js"></script>
@@ -3414,7 +3419,12 @@
             recoverySent.value = false;
           };
 
+          const secureLogin = window.APP_CONFIG?.secureLogin;
           const openAuthModal = async (mode, email = "") => {
+            if (secureLogin) {
+              window.location.assign(secureLogin);
+              return;
+            }
             if (!supabaseClient) await accountReady;
             if (!supabaseClient) {
               showToast(window.APP_CONFIG?.environment === "guest"
@@ -5699,6 +5709,7 @@
 
             // 暴露认证相关的变量和方法给模板
             siteEnvironment: window.APP_CONFIG?.environment || "guest",
+            secureLogin,
             currentUser,
             retryStorage, copyNote,
             userProgress, storageWarning, syncState, syncLabels, noteConflicts, resolveNote, restoreCloudProgress,

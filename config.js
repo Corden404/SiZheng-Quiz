@@ -10,6 +10,23 @@
   const preview = /^https:\/\/[a-z0-9-]+-maogai-quiz-tool\.14w23y\.workers\.dev$/;
   const local = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
   const origin = window.location.origin;
+  // HTTP and HTTPS have separate browser storage. Keep existing practice
+  // accessible on the old origin and only start authentication on HTTPS.
+  const oldEntry = site?.environment === "production" &&
+    (origin === "http://scau-test.top" || origin === "http://www.scau-test.top") &&
+    ["/", "/index.html"].includes(window.location.pathname);
+  const secureLogin = primary + "/?auth=login";
+  if (oldEntry) {
+    let hasRecords = true;
+    try {
+      hasRecords = Object.keys(window.localStorage).some(key =>
+        /^(maogai_progress_|quiz_session_|quiz_results_|sb-)/.test(key));
+    } catch {
+      // If storage is unavailable, leave the choice to the visitor.
+    }
+    // Never copy arbitrary URL parameters, tokens or fragments from HTTP.
+    if (!hasRecords) window.location.replace(primary + "/");
+  }
   const allow = site?.environment === "production"
     ? production.includes(origin)
     : site?.environment === "test" && (preview.test(origin) || local.test(origin));
@@ -19,5 +36,5 @@
     ...site,
     emailRedirectTo: emailOrigin + "/",
     passwordRedirectTo: emailOrigin + "/reset-password",
-  } : { environment: "guest" });
+  } : oldEntry ? { environment: "guest", secureLogin } : { environment: "guest" });
 })();
