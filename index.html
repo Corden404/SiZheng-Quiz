@@ -8,6 +8,7 @@
   <!-- 自定义图标 -->
   <link rel="icon" href="icon.png" type="image/png">
   <link rel="stylesheet" href="style.css">
+  <script src="./config.js"></script>
   <script src="dist/manifest.js"></script>
   <script src="src/quiz-loader.js"></script>
   <style>
@@ -1093,9 +1094,48 @@
       </div>
     </div>
 
-    <p v-cloak v-if="siteEnvironment !== 'production'" role="status"
+    <section v-cloak v-if="upgradeState && status === 'setup'" role="status"
+      class="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-slate-800 dark:text-emerald-100">
+      <template v-if="upgradeState === 'offer' || upgradeState === 'working'">
+        <div class="flex items-center gap-2">
+          <svg aria-hidden="true" class="h-6 w-6 shrink-0 text-emerald-600 dark:text-emerald-400"
+            viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <path d="M10 3c1.2 6.2 2.8 7.8 9 9-6.2 1.2-7.8 2.8-9 9-1.2-6.2-2.8-7.8-9-9 6.2-1.2 7.8-2.8 9-9Z"/>
+            <path d="M19 1v7m-3.5-3.5h7"/>
+          </svg>
+          <div><strong class="block text-base">网站更新啦！</strong>新增私人题库功能</div>
+        </div>
+        <button class="rounded-xl bg-emerald-700 px-4 py-2 font-bold text-white hover:bg-emerald-800 disabled:opacity-70"
+          :disabled="upgradeState === 'working'" @click="startUpgrade(false)">
+          {{ upgradeState === 'working' ? '正在升级…' : '立即升级' }}
+        </button>
+      </template>
+      <template v-else-if="upgradeState === 'failed' || upgradeState === 'large'">
+        <span>{{ upgradeState === 'large' ? '学习记录较多，请先保存，再到新版打开这份文件。' : '升级未完成，原有记录已保留。可以重试，也可以先保存学习记录，再到新版打开。' }}</span>
+        <button v-if="upgradeState === 'failed'" class="font-bold underline" @click="startUpgrade(false)">重新升级</button>
+        <button class="font-bold underline" @click="saveUpgrade">保存学习记录</button>
+        <a class="font-bold underline" :href="secureLogin.split('?')[0] + '?upgrade=choose'" referrerpolicy="no-referrer">打开新版</a>
+      </template>
+      <template v-else-if="upgradeState === 'choose'">
+        <span>请选择之前保存的学习记录。如果还没保存，请返回原页面重试。</span>
+        <label class="cursor-pointer font-bold underline">选择学习记录
+          <input type="file" class="sr-only" accept=".json,application/json" @change="loadUpgrade">
+        </label>
+        <button @click="upgradeState = ''">稍后再说</button>
+      </template>
+      <template v-else-if="upgradeState === 'conflict'">
+        <span>新版已有另一份未完成的练习。请先完成这份练习，再返回原页面升级。两边的记录都已保留。</span>
+        <button @click="upgradeState = ''">知道了</button>
+      </template>
+      <template v-else-if="upgradeState === 'done'">
+        <strong>{{ currentUser ? '升级成功！学习记录保留在访客模式中。' : '升级成功！学习记录已保留。' }}</strong>
+        <button @click="upgradeState = ''">继续学习</button>
+      </template>
+    </section>
+    <p v-cloak v-else-if="!secureLogin && siteEnvironment !== 'production'" role="status"
       class="mb-3 rounded-xl bg-amber-50 px-4 py-2 text-center text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-100">
-      {{ siteEnvironment === 'test' ? '测试环境 · 账号和进度与正式站分开，请使用测试账号。' : '当前仅限访客练习，进度只保存在此浏览器。' }}
+      <template v-if="siteEnvironment === 'test'">测试环境 · 账号和进度与正式站分开，请使用测试账号。</template>
+      <template v-else>当前仅限访客练习，进度只保存在此浏览器。</template>
     </p>
     <!-- ✨ 顶部导航栏 (Redesigned) -->
     <div v-cloak
@@ -2642,9 +2682,9 @@
     </div>
   </div>
 
-  <script src="./config.js"></script>
   <script src="./src/answer-sheet.js"></script>
   <script src="./node_modules/fflate/umd/index.js"></script>
+  <script src="./node_modules/tweetnacl/nacl-fast.min.js"></script>
   <script src="./supabase/functions/_shared/bank-format.js"></script>
   <script src="./src/bank-prompt.js"></script>
   <script src="./src/bank-files.js"></script>
@@ -2657,6 +2697,7 @@
   <script src="src/keyboard-shortcuts.js?v=arrow-navigation"></script>
   <script src="src/question-tags.js"></script>
   <script src="src/user-data-security.js"></script>
+  <script src="src/guest-upgrade.js"></script>
   <script src="src/progress-sync.js"></script>
   <script>
     QuizBoot.start(() => {
@@ -2975,7 +3016,7 @@
             // 从重置页返回时先显示登录或重新申请，避免被新手引导遮挡。
             const url = new URL(window.location.href);
             const mode = url.searchParams.get("auth");
-            if (mode === "forgot" || mode === "login") {
+            if (!secureLogin && (mode === "forgot" || mode === "login")) {
               url.searchParams.delete("auth");
               window.history.replaceState(window.history.state, "", url);
               openAuthModal(mode);
@@ -3407,6 +3448,19 @@
             });
           });
 
+          const secureLogin = window.APP_CONFIG?.secureLogin;
+          const upgradeState = ref(window.GuestUpgrade?.result || (secureLogin ? "offer" : ""));
+          let upgradeTimeout;
+          if (secureLogin) {
+            const returned = () => {
+              if (upgradeState.value === "working") upgradeState.value = "failed";
+            };
+            window.addEventListener("pageshow", returned);
+            onUnmounted(() => {
+              clearTimeout(upgradeTimeout);
+              window.removeEventListener("pageshow", returned);
+            });
+          }
           const switchAuthMode = (mode) => {
             authMode.value = mode;
             authError.value = "";
@@ -3414,7 +3468,35 @@
             recoverySent.value = false;
           };
 
+          const startUpgrade = async login => {
+            if (!secureLogin || upgradeState.value === "working") return;
+            upgradeState.value = "working";
+            clearTimeout(upgradeTimeout);
+            try {
+              await new Promise(resolve => setTimeout(resolve, 40));
+              if (localStorage.temporary) throw Error();
+              upgradeState.value = window.GuestUpgrade.launch(window, login);
+              if (upgradeState.value === "working") {
+                upgradeTimeout = setTimeout(() => { upgradeState.value = "failed"; }, 30000);
+              }
+            }
+            catch { upgradeState.value = "failed"; }
+          };
+          const saveUpgrade = () => {
+            try { window.GuestUpgrade.save(window, localStorage); }
+            catch { showToast("暂时无法保存，请稍后重试。", "warning"); }
+          };
+          const loadUpgrade = async event => {
+            const file = event.target.files[0];
+            event.target.value = "";
+            if (!file) return;
+            try { upgradeState.value = await window.GuestUpgrade.load(window, file); }
+            catch { showToast("无法打开这份学习记录，请重新选择。", "warning"); }
+          };
           const openAuthModal = async (mode, email = "") => {
+            if (secureLogin) {
+              return startUpgrade(true);
+            }
             if (!supabaseClient) await accountReady;
             if (!supabaseClient) {
               showToast(window.APP_CONFIG?.environment === "guest"
@@ -5699,6 +5781,8 @@
 
             // 暴露认证相关的变量和方法给模板
             siteEnvironment: window.APP_CONFIG?.environment || "guest",
+            secureLogin,
+            upgradeState, startUpgrade, saveUpgrade, loadUpgrade,
             currentUser,
             retryStorage, copyNote,
             userProgress, storageWarning, syncState, syncLabels, noteConflicts, resolveNote, restoreCloudProgress,

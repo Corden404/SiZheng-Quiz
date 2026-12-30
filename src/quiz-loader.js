@@ -147,6 +147,7 @@
       },
       setItem(key, value) {
         try {
+          window.GuestUpgrade?.changed(window, key, String(value));
           window.localStorage.setItem(key, value);
           fallback.delete(key);
           return true;
@@ -158,6 +159,7 @@
       },
       removeItem(key) {
         try {
+          window.GuestUpgrade?.changed(window, key, null);
           window.localStorage.removeItem(key);
           fallback.delete(key);
         } catch {

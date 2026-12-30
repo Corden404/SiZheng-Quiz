@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN" data-site="BUILD_ENV">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>刷题助手 · 版本升级</title>
+  <style>
+    body { font: 16px/1.7 system-ui; max-width: 28rem; margin: 15vh auto; padding: 1.5rem; color: #203735; background: #f1f7f6 }
+    button { border: 0; border-radius: 12px; padding: .75rem 1.3rem; background: #08765a; color: white; font: inherit }
+  </style>
+</head>
+<body>
+  <h2>思政刷题助手</h2>
+  <p role="status">正在升级，请稍候…</p>
+  <button hidden onclick="history.back()">返回上一页</button>
+  <script>
+    (() => {
+      if (location.pathname !== "/handoff" || window.top !== window) return location.replace("/");
+      const fragment = location.hash;
+      history.replaceState(null, "", "/");
+      const box = "ENCRYPTED_BOX";
+      document.currentScript.remove();
+      try {
+        /* restore */
+        GuestUpgrade.receive(window, box, fragment, document.documentElement.dataset.site);
+      } catch {
+        document.querySelector("p").textContent = "升级未完成，原有记录已保留。请返回上一页重试，或先保存学习记录。";
+        document.querySelector("button").hidden = false;
+      }
+    })();
+  </script>
+</body>
+</html>
